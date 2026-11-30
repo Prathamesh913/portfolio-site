@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { play } from "cuelume";
 
-const CARD_SELECTOR = ".currently-card, .github-card, .coll-card, .gallery-card";
+const CARD_SELECTOR = ".currently-card, .github-card, .coll-card, .gallery-card, .exp-sleeve, .skills-card, .toolkit-cell";
 const PLATFORM_SELECTOR = `${CARD_SELECTOR}, .site-footer`;
 const DISMISS_KEY = "portfolio-game-invite-dismissed";
 const INVITE_DELAY_MS = 1500;
@@ -92,7 +92,7 @@ function getClippedRect(el: Element): ClippedRect | null {
   if (rect.width <= 0 || rect.height <= 0) return null;
   let left = rect.left;
   let right = rect.right;
-  const strip = el.closest(".collections-strip, .gallery-strip");
+  const strip = el.closest(".collections-strip, .gallery-strip, .skills-rail");
   if (strip) {
     const sr = strip.getBoundingClientRect();
     left = Math.max(left, sr.left);
@@ -122,6 +122,19 @@ function isCardVisible(cr: ClippedRect | null): cr is ClippedRect {
   );
 }
 
+function getSurfaceTop(el: Element, cr: ClippedRect): number {
+  // The experience sleeve is a button with 28px of transparent headroom for
+  // the peeking summary insert — Mario stands on the pocket, not the padding.
+  if (el.classList.contains("exp-sleeve")) {
+    const pocket = el.querySelector(".exp-sleeve__pocket");
+    if (pocket) {
+      const r = pocket.getBoundingClientRect();
+      if (r.height > 0) return r.top + window.scrollY;
+    }
+  }
+  return cr.top + window.scrollY;
+}
+
 function getCardPerch(el: Element, forward = false): Point {
   const cr = getClippedRect(el);
   if (!cr) {
@@ -134,7 +147,7 @@ function getCardPerch(el: Element, forward = false): Point {
   const x = Math.min(Math.max(preferred, minX), Math.max(minX, maxX));
   return {
     x: x + window.scrollX,
-    y: cr.top + window.scrollY,
+    y: getSurfaceTop(el, cr),
   };
 }
 
@@ -148,7 +161,7 @@ function getPlatforms(): Platform[] {
       el,
       left: cr.left + window.scrollX,
       right: cr.right + window.scrollX,
-      top: cr.top + window.scrollY,
+      top: getSurfaceTop(el, cr),
     });
   }
   return list;
@@ -254,6 +267,54 @@ function buildCoinsAndBugs(
       galCoinCount += 1;
       if (!collectedSet.has(coinId)) {
         coins.push({ id: coinId, el, ratioX: 0.55, offsetY: 20 });
+      }
+    }
+  });
+
+  const expSleeves = Array.from(document.querySelectorAll(".exp-sleeve"));
+  expSleeves.forEach((el, idx) => {
+    if (idx % 2 === 0) {
+      const coinId = `coin-exp-${idx}`;
+      if (!collectedSet.has(coinId)) {
+        coins.push({ id: coinId, el, ratioX: 0.62, offsetY: 22 });
+      }
+    } else {
+      const bugId = `bug-exp-${idx}`;
+      if (!squishedSet.has(bugId)) {
+        bugs.push({ id: bugId, el, offsetX: 80, dir: 1, squishingUntil: 0 });
+      }
+    }
+  });
+
+  const skillCards = Array.from(document.querySelectorAll(".skills-card"));
+  skillCards.forEach((el, idx) => {
+    if (idx % 2 === 0) {
+      const coinId = `coin-skill-${idx}`;
+      if (!collectedSet.has(coinId)) {
+        coins.push({ id: coinId, el, ratioX: 0.6, offsetY: 22 });
+      }
+    } else {
+      const bugId = `bug-skill-${idx}`;
+      if (!squishedSet.has(bugId)) {
+        bugs.push({ id: bugId, el, offsetX: 90, dir: -1, squishingUntil: 0 });
+      }
+    }
+  });
+
+  const toolkitCells = Array.from(document.querySelectorAll(".toolkit-cell"));
+  let toolCoinCount = 0;
+  toolkitCells.forEach((el, idx) => {
+    if (idx % 2 === 0 && toolCoinCount < 3) {
+      const coinId = `coin-toolkit-${idx}`;
+      toolCoinCount += 1;
+      if (!collectedSet.has(coinId)) {
+        coins.push({ id: coinId, el, ratioX: 0.6, offsetY: 20 });
+      }
+    }
+    if (idx === 3) {
+      const bugId = `bug-toolkit-${idx}`;
+      if (!squishedSet.has(bugId)) {
+        bugs.push({ id: bugId, el, offsetX: 70, dir: 1, squishingUntil: 0 });
       }
     }
   });
@@ -539,6 +600,9 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
   const [coinIds, setCoinIds] = useState<string[]>([]);
   const [bugIds, setBugIds] = useState<string[]>([]);
   const [hasFooter, setHasFooter] = useState(false);
+  const [dropReady, setDropReady] = useState(false);
+  const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
+  const [gameOver, setGameOver] = useState(false);
 
   const elRef = useRef<HTMLDivElement | null>(null);
   const coinNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -562,6 +626,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
   const squishedSetRef = useRef<Set<string>>(new Set());
   const stageClearedRef = useRef(false);
   const enteredCastleRef = useRef(false);
+  const gameOverRef = useRef(false);
+  const graceUntilRef = useRef(0);
 
   const jumpRef = useRef<{
     active: boolean;
@@ -601,9 +667,12 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
   const idleTimerRef = useRef<number | null>(null);
   const triggerCelebrateRef = useRef<() => void>(() => {});
   const triggerJumpRef = useRef<() => void>(() => {});
+  const triggerDropRef = useRef<() => void>(() => {});
   const setMoveKeyRef = useRef<(dir: "left" | "right", down: boolean) => void>(() => {});
   const resetGameRef = useRef<(scrollToTop?: boolean) => void>(() => {});
   const focusContactRef = useRef<() => void>(() => {});
+  const blockedTimerRef = useRef<number | null>(null);
+  const dropReadyRef = useRef(false);
 
   const startPlaying = useCallback(() => {
     setInviteLanded(false);
@@ -624,10 +693,32 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     manualRef.current.active = false;
     manualRef.current.grounded = true;
     jumpRef.current.active = false;
+    gameOverRef.current = false;
+    setGameOver(false);
     setVisible(false);
     visibleRef.current = false;
     setConfettiBurst(null);
+    setDropReady(false);
+    dropReadyRef.current = false;
+    setBlockedMsg(null);
+    try {
+      document.body.classList.remove("is-game-playing");
+      document.body.classList.remove("is-game-cleared");
+    } catch {
+      // Ignore DOM errors
+    }
     setMode("off");
+  }, []);
+
+  const flashBlocked = useCallback(() => {
+    setBlockedMsg("Finish or exit the game to interact");
+    if (blockedTimerRef.current !== null) window.clearTimeout(blockedTimerRef.current);
+    blockedTimerRef.current = window.setTimeout(() => setBlockedMsg(null), 2200);
+    try {
+      play("warning");
+    } catch {
+      // Ignore if audio is unavailable.
+    }
   }, []);
 
   useEffect(() => {
@@ -637,6 +728,16 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+
+  // After a clear, the contact composer unlocks so the run can end in a hello.
+  useEffect(() => {
+    try {
+      if (mode === "playing" && stageCleared) document.body.classList.add("is-game-cleared");
+      else document.body.classList.remove("is-game-cleared");
+    } catch {
+      // Ignore DOM errors
+    }
+  }, [mode, stageCleared]);
 
   // Listen for footer "play mini-game" launcher anytime
   useEffect(() => {
@@ -775,6 +876,37 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
   useEffect(() => {
     if (reducedMotion || mode !== "playing") return;
 
+    document.body.classList.add("is-game-playing");
+
+    const onCaptureClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || !(target instanceof Element)) return;
+      if (
+        target.closest(
+          ".jumper-hud-wrap, .jumper-gamepad, .scroll-jumper, .jumper-invite, .jumper-summary, .jumper-castle__btn, .jumper-blocked, .jumper-gameover"
+        )
+      ) {
+        return;
+      }
+      // After clearing the stage the whole point is to say hi — let the
+      // contact composer through without forcing an exit.
+      if (stageClearedRef.current && target.closest("#contact, .hire")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      flashBlocked();
+    };
+    const onCaptureKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest(".jumper-hud-wrap, .jumper-gamepad")) return;
+      if (target && /^(input|textarea|select)$/i.test(target.tagName)) {
+        if (stageClearedRef.current && target.closest("#contact, .hire")) return;
+        e.preventDefault();
+        flashBlocked();
+      }
+    };
+    window.addEventListener("click", onCaptureClick, true);
+    window.addEventListener("keydown", onCaptureKey, true);
+
     const playCue = (name: "tap" | "select" | "success" | "count" | "warning" | "open") => {
       const now = performance.now();
       if (now - lastSoundRef.current < SOUND_COOLDOWN_MS) return;
@@ -865,7 +997,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           continue;
         }
         const vx = cr.rawLeft + cr.rawWidth * coin.ratioX;
-        const vy = cr.top - coin.offsetY;
+        const vy = getSurfaceTop(coin.el, cr) - window.scrollY - coin.offsetY;
         const insideClip = vx >= cr.left + 10 && vx <= cr.right - 10;
         if (!insideClip || vx < 10 || vx > window.innerWidth - 10 || vy < 48 || vy > window.innerHeight - 10) {
           node.style.opacity = "0";
@@ -912,7 +1044,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         }
 
         const vx = cr.rawLeft + Math.min(Math.max(bug.offsetX, minOffset), maxOffset);
-        const vy = cr.top;
+        const vy = getSurfaceTop(bug.el, cr) - window.scrollY;
         if (vx < 8 || vx > window.innerWidth - 8 || vy < 48 || vy > window.innerHeight - 8) {
           node.style.opacity = "0";
         } else {
@@ -957,7 +1089,34 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       node.style.transform = `translate3d(${vx.toFixed(1)}px, ${vy.toFixed(1)}px, 0)`;
     };
 
+    const triggerGameOver = () => {
+      if (gameOverRef.current || stageClearedRef.current) return;
+      gameOverRef.current = true;
+      keysRef.current.left = false;
+      keysRef.current.right = false;
+      manualRef.current.active = false;
+      manualRef.current.grounded = false;
+      jumpRef.current.active = false;
+      setDropReady(false);
+      dropReadyRef.current = false;
+      setPose("jump");
+      setGameOver(true);
+      try {
+        play("error");
+      } catch {
+        // Ignore if audio is unavailable.
+      }
+      window.setTimeout(() => {
+        try {
+          (play as (...args: unknown[]) => void)("error", { emphasis: "subtle" });
+        } catch {
+          // best-effort second beat
+        }
+      }, 260);
+    };
+
     const checkCollisions = (playerX: number, playerY: number, isDescending: boolean, now: number) => {
+      if (gameOverRef.current) return;
       for (const coin of coinsRef.current) {
         if (collectedSetRef.current.has(coin.id) || !coin.el.isConnected) continue;
         const cr = getClippedRect(coin.el);
@@ -965,7 +1124,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         const vx = cr.rawLeft + cr.rawWidth * coin.ratioX;
         if (vx < cr.left + 10 || vx > cr.right - 10) continue;
         const cx = vx + window.scrollX;
-        const cy = cr.top - coin.offsetY + window.scrollY;
+        const cy = getSurfaceTop(coin.el, cr) - coin.offsetY;
         if (Math.abs(playerX - cx) < 20 && Math.abs((playerY - 14) - cy) < 22) {
           collectedSetRef.current.add(coin.id);
           ensureRunStarted();
@@ -980,10 +1139,15 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
 
       for (const bug of bugsRef.current) {
         if (squishedSetRef.current.has(bug.id) || bug.squishingUntil > 0 || !bug.el.isConnected) continue;
+        if (now < graceUntilRef.current) continue;
         const cr = getClippedRect(bug.el);
         if (!cr || cr.width < 44) continue;
-        const bx = cr.rawLeft + bug.offsetX + window.scrollX;
-        const by = cr.top + window.scrollY;
+        // Same clamp as the visual patrol so the hitbox tracks the sprite.
+        const minOff = cr.left - cr.rawLeft + 16;
+        const maxOff = cr.right - cr.rawLeft - 16;
+        const clampedOff = Math.min(Math.max(bug.offsetX, minOff), maxOff);
+        const bx = cr.rawLeft + clampedOff + window.scrollX;
+        const by = getSurfaceTop(bug.el, cr);
         if (Math.abs(playerX - bx) < 17 && Math.abs(playerY - by) < 15) {
           if (isDescending) {
             bug.squishingUntil = now + 380;
@@ -997,13 +1161,11 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               manualRef.current.vy = STOMP_BOUNCE_VELOCITY;
               setPose("jump");
             }
-          } else if (manualRef.current.active && manualRef.current.grounded) {
-            manualRef.current.grounded = false;
-            manualRef.current.vy = -210;
-            posRef.current.x += playerX < bx ? -14 : 14;
-            setPose("jump");
-            playCue("warning");
-            spawnPop(bx, by - 22, "OOPS!");
+          } else {
+            // Side contact is fatal even when standing still — an idle
+            // Mario does not get to watch a bug walk through his feet.
+            spawnPop(bx, by - 22, "OUCH!");
+            triggerGameOver();
           }
         }
       }
@@ -1098,7 +1260,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
             const cardLeft = cr.left + window.scrollX;
             const cardRight = cr.right + window.scrollX;
             const isFooter = targetCard.classList.contains("site-footer");
-            y = cr.top + window.scrollY;
+            y = getSurfaceTop(targetCard, cr);
 
             if (isFooter) {
               x = Math.min(Math.max(x, cardLeft + 14), cardRight - 14);
@@ -1242,7 +1404,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
             posRef.current.x >= cardLeft && posRef.current.x <= cardRight
               ? posRef.current.x
               : getCardPerch(targetCard).x;
-          const perchedY = cr.top + window.scrollY;
+          const perchedY = getSurfaceTop(targetCard, cr);
           posRef.current = { x: perchedX, y: perchedY };
           applyTransform(perchedX, perchedY);
         }
@@ -1262,13 +1424,15 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       const dt = Math.min(0.05, Math.max(0, (now - lastBugTime) / 1000));
       lastBugTime = now;
       syncEntitiesPositions(dt, now);
-      if (
-        manualRef.current.active &&
-        manualRef.current.grounded &&
-        !keysRef.current.left &&
-        !keysRef.current.right
-      ) {
-        checkCollisions(posRef.current.x, posRef.current.y, false, now);
+      // Standing on a platform counts even after a scripted auto-jump lands
+      // (manual.active is false then) — otherwise a bug sharing the card only
+      // kills once the player starts walking into it.
+      if (!jumpRef.current.active && !gameOverRef.current) {
+        const m = manualRef.current;
+        const standing = m.active ? m.grounded : true;
+        if (standing) {
+          checkCollisions(posRef.current.x, posRef.current.y, false, now);
+        }
       }
       bugRafRef.current = requestAnimationFrame(bugLoop);
     };
@@ -1333,7 +1497,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     };
 
     const triggerManualJump = () => {
-      if (!visibleRef.current) return;
+      if (!visibleRef.current || gameOverRef.current) return;
       ensureRunStarted();
       manualMovedRef.current = true;
       jumpRef.current.active = false;
@@ -1353,7 +1517,78 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     };
     triggerJumpRef.current = triggerManualJump;
 
+    const findDropTarget = (): { el: Element; x: number; y: number } | null => {
+      const platforms = getPlatforms();
+      const curY = posRef.current.y;
+      const curX = posRef.current.x;
+      let best: Platform | null = null;
+      for (const p of platforms) {
+        if (p.top <= curY + 24) continue;
+        if (targetCardRef.current && p.el === targetCardRef.current) continue;
+        if (!best || p.top < best.top) best = p;
+      }
+      if (!best) return null;
+      const x = Math.min(Math.max(curX, best.left + 16), best.right - 16);
+      return { el: best.el, x, y: best.top };
+    };
+
+    const refreshDropReady = () => {
+      const grounded = manualRef.current.grounded && !jumpRef.current.active;
+      const target = grounded ? findDropTarget() : null;
+      const ready = !!target;
+      if (ready !== dropReadyRef.current) {
+        dropReadyRef.current = ready;
+        setDropReady(ready);
+      }
+    };
+
+    const triggerDropDown = () => {
+      if (!visibleRef.current || gameOverRef.current) return;
+      ensureRunStarted();
+      manualMovedRef.current = true;
+      const target = findDropTarget();
+      if (!target) {
+        spawnPop(posRef.current.x, posRef.current.y - 34, "NO FLOOR BELOW");
+        playCue("warning");
+        return;
+      }
+      const from = { ...posRef.current };
+      if (Math.abs(target.x - from.x) > 4) setFacing(target.x >= from.x ? 1 : -1);
+      manualRef.current.active = false;
+      manualRef.current.grounded = true;
+      setFastJump(false);
+      jumpRef.current = {
+        active: true,
+        startTime: performance.now(),
+        duration: JUMP_DURATION_MS,
+        from,
+        to: { x: target.x, y: target.y },
+        arc: 36,
+      };
+      if (landTimerRef.current !== null) {
+        window.clearTimeout(landTimerRef.current);
+        landTimerRef.current = null;
+      }
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current);
+        idleTimerRef.current = null;
+      }
+      targetCardRef.current = target.el;
+      setDropReady(false);
+      dropReadyRef.current = false;
+      setPose("jump");
+      playCue("select");
+      programmaticScrollUntilRef.current = performance.now() + 500;
+      target.el.scrollIntoView({ behavior: "smooth", block: "center" });
+      ensureLoop();
+    };
+    triggerDropRef.current = triggerDropDown;
+
     const setMoveKey = (dir: "left" | "right", down: boolean) => {
+      if (gameOverRef.current) {
+        keysRef.current[dir] = false;
+        return;
+      }
       if (down) {
         ensureRunStarted();
         manualMovedRef.current = true;
@@ -1378,7 +1613,9 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       ensureRunStarted();
       const card = targetCardRef.current;
       if (!card || !card.isConnected) return;
-      const perch = { x: posRef.current.x, y: card.getBoundingClientRect().top + window.scrollY };
+      const cr = getClippedRect(card);
+      const surfaceY = cr ? getSurfaceTop(card, cr) : card.getBoundingClientRect().top + window.scrollY;
+      const perch = { x: posRef.current.x, y: surfaceY };
       const text = fxIdRef.current % 2 === 0 ? "प्र" : "+1";
       spawnPop(perch.x, perch.y - 34, text);
 
@@ -1404,6 +1641,9 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       squishedSetRef.current.clear();
       stageClearedRef.current = false;
       enteredCastleRef.current = false;
+      gameOverRef.current = false;
+      setGameOver(false);
+      graceUntilRef.current = performance.now() + 1500;
       manualMovedRef.current = false;
       runStartRef.current = scrollToTop ? performance.now() : null;
       setCoinsCollected(0);
@@ -1418,6 +1658,21 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       if (scrollToTop) {
         manualRef.current.active = false;
         manualRef.current.grounded = true;
+        jumpRef.current.active = false;
+        setFastJump(false);
+        setPose("stand");
+        // Respawn Mario on the top card — otherwise he stays frozen at the
+        // death spot while the viewport scrolls away without him.
+        const card =
+          document.querySelector(".currently-card") ?? document.querySelector(CARD_SELECTOR);
+        if (card) {
+          targetCardRef.current = card;
+          const perch = getCardPerch(card, true);
+          posRef.current = perch;
+          visibleRef.current = true;
+          setVisible(true);
+          applyTransform(perch.x, perch.y);
+        }
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
     };
@@ -1427,46 +1682,48 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       const now = performance.now();
       syncEntitiesPositions(0, now);
       if (manualRef.current.active) return;
-      if (now < programmaticScrollUntilRef.current) {
-        if (targetCardRef.current && targetCardRef.current.isConnected) {
-          const perch = getCardPerch(targetCardRef.current, !manualMovedRef.current);
-          posRef.current = perch;
-          applyTransform(perch.x, perch.y);
+      // Scrolling never forces Mario to a new platform — he stays glued to
+      // his current card's world position. Only explicit jump/drop (or the
+      // card unmounting, e.g. gallery/blogs toggle) moves him.
+      const target = targetCardRef.current;
+      if (target && target.isConnected) {
+        const cr = getClippedRect(target);
+        if (cr) {
+          const isStrip = e.target instanceof Element && e.target.matches(".collections-strip, .gallery-strip, .skills-rail, .github-scroll");
+          let x = posRef.current.x;
+          if (isStrip) {
+            x = Math.min(
+              Math.max(x, cr.left + window.scrollX + 16),
+              cr.right + window.scrollX - 16
+            );
+          }
+          posRef.current = { x, y: getSurfaceTop(target, cr) };
+          applyTransform(posRef.current.x, posRef.current.y);
+        } else {
+          // Card scrolled out of clip — keep world coords, just re-project.
+          applyTransform(posRef.current.x, posRef.current.y);
         }
+        refreshDropReady();
         return;
       }
 
-      const isStripScroll =
-        e.target instanceof Element && e.target.matches(".collections-strip, .gallery-strip");
-      if (isStripScroll && targetCardRef.current && targetCardRef.current.isConnected) {
-        const cr = getClippedRect(targetCardRef.current);
-        if (cr) {
-          const clampedX = Math.min(
-            Math.max(posRef.current.x, cr.left + window.scrollX + 16),
-            cr.right + window.scrollX - 16
-          );
-          posRef.current = { x: clampedX, y: cr.top + window.scrollY };
-          applyTransform(posRef.current.x, posRef.current.y);
-          return;
-        }
-      }
-
-      if (manualMovedRef.current && targetCardRef.current && targetCardRef.current.isConnected) {
-        const cr = getClippedRect(targetCardRef.current);
-        if (cr && cr.top >= 48 && cr.top <= window.innerHeight - 28) {
-          posRef.current = { x: posRef.current.x, y: cr.top + window.scrollY };
-          applyTransform(posRef.current.x, posRef.current.y);
-          return;
-        }
-        manualMovedRef.current = false;
-      }
-
-      syncTarget(true);
+      // Current platform is gone (view toggle / unmount) — snap, never jump.
+      if (now >= programmaticScrollUntilRef.current) syncTarget(false);
     };
 
     const onResize = () => {
       syncEntitiesPositions(0, performance.now());
-      syncTarget(false);
+      const target = targetCardRef.current;
+      if (target && target.isConnected) {
+        const cr = getClippedRect(target);
+        if (cr) {
+          posRef.current = { x: posRef.current.x, y: getSurfaceTop(target, cr) };
+          applyTransform(posRef.current.x, posRef.current.y);
+        }
+        refreshDropReady();
+      } else {
+        syncTarget(false);
+      }
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1487,6 +1744,12 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       if (e.key === "ArrowUp" || e.key === " ") {
         e.preventDefault();
         triggerManualJump();
+        return;
+      }
+
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+        e.preventDefault();
+        triggerDropDown();
         return;
       }
 
@@ -1521,6 +1784,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         posRef.current = perch;
         visibleRef.current = true;
         setVisible(true);
+        // Brief spawn mercy so Mario can't die before the player moves.
+        graceUntilRef.current = performance.now() + 1200;
         applyTransform(perch.x, perch.y);
         if (!fromTop) {
           triggerCelebrate();
@@ -1542,9 +1807,13 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         syncTarget(false);
       }
       syncEntitiesPositions(0, performance.now());
+      refreshDropReady();
     });
     const main = document.getElementById("main-content");
     if (main) observer.observe(main, { childList: true, subtree: true });
+
+    const dropInterval = window.setInterval(refreshDropReady, 450);
+    refreshDropReady();
 
     return () => {
       cancelAnimationFrame(initId);
@@ -1552,13 +1821,17 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       if (bugRafRef.current !== null) cancelAnimationFrame(bugRafRef.current);
       if (landTimerRef.current !== null) window.clearTimeout(landTimerRef.current);
       if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+      window.clearInterval(dropInterval);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("click", onCaptureClick, true);
+      window.removeEventListener("keydown", onCaptureKey, true);
+      document.body.classList.remove("is-game-playing");
       observer.disconnect();
     };
-  }, [reducedMotion, mode, exitPlaying]);
+  }, [reducedMotion, mode, exitPlaying, flashBlocked]);
 
   if (reducedMotion || mode === "waiting" || mode === "off") return null;
 
@@ -1672,7 +1945,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           className="scroll-jumper__body"
           style={{ transform: `scaleX(${facing})` }}
           onClick={() => (isInvite ? startPlaying() : triggerCelebrateRef.current())}
-          title={isInvite ? "Play mini-game" : "Move: ← → · Jump: ↑ / Space / J"}
+          title={isInvite ? "Play mini-game" : "Move: ← → · Jump: ↑ / Space · Drop: ↓ (double-tap)"}
         >
           <PixelSprite pose={pose} walkFrame={walkFrame} />
         </button>
@@ -1706,7 +1979,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           </span>
         ))}
 
-      {/* Subtle Play HUD, Speedrun Summary & Mobile D-Pad */}
+      {/* Subtle Play HUD, Speedrun Summary, Drop Hint & Mobile Gamepad */}
       {isPlaying && (
         <div className="jumper-hud-wrap">
           {stageCleared && summaryOpen && (
@@ -1742,6 +2015,18 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
             </section>
           )}
 
+          {dropReady && !stageCleared && !gameOver && (
+            <p className="jumper-drop-hint" role="status">
+              No gap ahead? <strong>Double-tap ↓</strong> (or press <kbd>↓</kbd>) to drop to the block below.
+            </p>
+          )}
+
+          {blockedMsg && (
+            <p className="jumper-blocked" role="alert">
+              <span aria-hidden="true">🔒</span> {blockedMsg} — press <kbd>Esc</kbd> or tap <strong>✕</strong> to exit.
+            </p>
+          )}
+
           <aside className="jumper-hud" aria-label="Mini-game controls and score">
             <div className="jumper-hud__stats">
               <span className="jumper-hud__stat" title="Tokens collected">
@@ -1769,6 +2054,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               <kbd>←</kbd>
               <kbd>→</kbd>
               <kbd>↑</kbd>
+              <kbd>↓</kbd>
             </div>
 
             <div className="jumper-dpad" role="group" aria-label="Touch movement controls">
@@ -1811,9 +2097,30 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               >
                 ↑
               </button>
+              <button
+                type="button"
+                className="jumper-dpad__btn jumper-dpad__btn--drop"
+                aria-label="Drop to block below (double-tap)"
+                title="Double-tap to drop to the block below"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  triggerDropRef.current();
+                }}
+              >
+                ↓
+              </button>
             </div>
 
             <div className="jumper-hud__actions">
+              <button
+                type="button"
+                className="jumper-hud__icon"
+                onClick={() => triggerDropRef.current()}
+                aria-label="Drop to block below"
+                title="Drop to block below (↓)"
+              >
+                ↓
+              </button>
               <button
                 type="button"
                 className="jumper-hud__icon"
@@ -1834,6 +2141,121 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               </button>
             </div>
           </aside>
+
+          <div className="jumper-gamepad" role="group" aria-label="Gamepad controls">
+            <div className="jumper-gamepad__dpad" role="group" aria-label="D-pad">
+              <button
+                type="button"
+                className="jumper-gamepad__dpad-btn jumper-gamepad__dpad-btn--up"
+                aria-label="Jump (D-pad up)"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  triggerJumpRef.current();
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                ▲
+              </button>
+              <button
+                type="button"
+                className="jumper-gamepad__dpad-btn jumper-gamepad__dpad-btn--left"
+                aria-label="Move left"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+                  setMoveKeyRef.current("left", true);
+                }}
+                onPointerUp={() => setMoveKeyRef.current("left", false)}
+                onPointerCancel={() => setMoveKeyRef.current("left", false)}
+                onLostPointerCapture={() => setMoveKeyRef.current("left", false)}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                ◀
+              </button>
+              <span className="jumper-gamepad__dpad-hub" aria-hidden="true" />
+              <button
+                type="button"
+                className="jumper-gamepad__dpad-btn jumper-gamepad__dpad-btn--right"
+                aria-label="Move right"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+                  setMoveKeyRef.current("right", true);
+                }}
+                onPointerUp={() => setMoveKeyRef.current("right", false)}
+                onPointerCancel={() => setMoveKeyRef.current("right", false)}
+                onLostPointerCapture={() => setMoveKeyRef.current("right", false)}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                ▶
+              </button>
+              <button
+                type="button"
+                className="jumper-gamepad__dpad-btn jumper-gamepad__dpad-btn--down"
+                aria-label="Drop down (double-tap)"
+                title="Double-tap to drop"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  triggerDropRef.current();
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                ▼
+              </button>
+            </div>
+            <div className="jumper-gamepad__cluster jumper-gamepad__cluster--action">
+              <button
+                type="button"
+                className="jumper-gamepad__btn jumper-gamepad__btn--b"
+                aria-label="Drop down"
+                title="Drop to block below"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  triggerDropRef.current();
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                B
+              </button>
+              <button
+                type="button"
+                className="jumper-gamepad__btn jumper-gamepad__btn--a"
+                aria-label="Jump"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  triggerJumpRef.current();
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                A
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isPlaying && gameOver && (
+        <div className="jumper-gameover" role="alertdialog" aria-modal="true" aria-label="Game over">
+          <div className="jumper-gameover__panel">
+            <p className="jumper-gameover__kicker">BUG HIT</p>
+            <h2 className="jumper-gameover__title">GAME OVER</h2>
+            <p className="jumper-gameover__stats">
+              {String(score).padStart(4, "0")} pts · {coinsCollected}/{totalCoins} tokens · {bugsFixed} fixed
+            </p>
+            <p className="jumper-gameover__hint">Stomp bugs from above — side contact ends the run.</p>
+            <div className="jumper-gameover__actions">
+              <button
+                type="button"
+                className="jumper-gameover__btn jumper-gameover__btn--primary"
+                onClick={() => resetGameRef.current(true)}
+              >
+                ↺ Try again
+              </button>
+              <button type="button" className="jumper-gameover__btn" onClick={exitPlaying}>
+                ✕ Exit game
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </>

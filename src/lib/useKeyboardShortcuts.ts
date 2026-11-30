@@ -35,6 +35,8 @@ export function useKeyboardShortcuts(): void {
       }
       // The lightbox owns its keys while it is open.
       if (document.querySelector('[role="dialog"]')) return;
+      // The platformer owns its keys while it is running.
+      if (document.body.classList.contains("is-game-playing")) return;
 
       const key = event.key.toLowerCase();
       if (key === "t") {

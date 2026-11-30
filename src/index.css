@@ -1403,7 +1403,40 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   color: var(--muted); letter-spacing: 0.08em;
 }
 .contact-links .skill-chips { margin-top: 0.75rem; margin-bottom: 2rem }
-.contact-links .skill-chip { text-decoration: none; }
+.contact-links .skill-chip {
+  text-decoration: none;
+  /* Same voice as the toolkit cells — roomy tile + bold name — but kept as
+     compact wrapping chips, not a grid. */
+  gap: 0.65rem;
+  padding: 0.55rem 0.8rem 0.55rem 0.6rem;
+  font-family: var(--font);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.contact-links .skill-chip__icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--element);
+  color: var(--ink-soft);
+}
+.contact-links .skill-chip__icon svg { width: 20px; height: 20px; }
+@media (hover: hover) and (pointer: fine) {
+  .contact-links .skill-chip:hover .skill-chip__icon {
+    background-color: var(--brand-wash, var(--element));
+    border-color: color-mix(in srgb, currentColor 45%, var(--border));
+    color: var(--ink);
+  }
+}
+@media (hover: none) {
+  .contact-links .skill-chip .skill-chip__icon {
+    background-color: var(--brand-wash, var(--element));
+    color: var(--ink);
+  }
+  .contact-links .skill-chip__icon svg { filter: grayscale(0); opacity: 1; }
+}
 /* Hire-me form — the contact section as a terminal-style composer: a command
    prompt, header rows split by the same hairlines as the experience list, a
    quiet bordered send. Mono type and dividers only — no boxes, no shadows. */
@@ -3059,3 +3092,232 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   .jumper-hud__keys { display: none; }
   .jumper-dpad { display: inline-flex; }
 }
+
+/* Game Mode interaction lock — the portfolio underneath stays visible and
+   scrollable, but hover/click/redirect on it is disabled while playing.
+   The HUD, gamepad, character and castle keep pointer events. */
+body.is-game-playing #main-content,
+body.is-game-playing .site-header {
+  pointer-events: none;
+}
+body.is-game-playing #main-content a,
+body.is-game-playing #main-content button,
+body.is-game-playing .site-header a,
+body.is-game-playing .site-header button {
+  pointer-events: none;
+}
+body.is-game-playing .jumper-hud-wrap,
+body.is-game-playing .jumper-gamepad,
+body.is-game-playing .scroll-jumper,
+body.is-game-playing .jumper-castle__btn {
+  pointer-events: auto;
+}
+/* After STAGE CLEAR the hire composer unlocks — the run is meant to end hello. */
+body.is-game-playing.is-game-cleared #contact .hire,
+body.is-game-playing.is-game-cleared #contact .hire * {
+  pointer-events: auto;
+}
+
+/* Blocked-interaction toast + drop hint */
+.jumper-blocked {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  font-family: var(--font);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  pointer-events: auto;
+  animation: page-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.jumper-blocked kbd {
+  display: inline-grid; place-items: center;
+  min-width: 1.25rem; height: 1.25rem; padding: 0 0.25rem;
+  border: 1px solid var(--border); border-radius: 4px;
+  background: var(--element); color: var(--ink-soft);
+  font-family: var(--font); font-size: 0.64rem;
+}
+.jumper-drop-hint {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--element);
+  color: var(--ink-soft);
+  border: 1px dashed var(--primary);
+  border-radius: var(--radius);
+  font-family: var(--font);
+  font-size: 0.7rem;
+  line-height: 1.45;
+  pointer-events: none;
+  animation: page-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.jumper-drop-hint kbd {
+  display: inline-grid; place-items: center;
+  min-width: 1.25rem; height: 1.25rem; padding: 0 0.25rem;
+  border: 1px solid var(--border); border-radius: 4px;
+  background: var(--panel); color: var(--primary);
+  font-family: var(--font); font-size: 0.64rem; font-weight: 700;
+}
+.jumper-drop-hint strong { color: var(--primary); }
+
+/* New platforms react like the old cards when Mario lands */
+.currently-card, .github-card, .coll-card, .gallery-card,
+.exp-sleeve, .skills-card, .toolkit-cell {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Proper mobile gamepad — plus-shaped D-pad left, A/B keys right.
+   Hidden on fine-pointer desktop; the compact HUD strip stays there. */
+.jumper-gamepad { display: none; }
+@media (hover: none), (max-width: 768px) {
+  /* Spread the stack: stats pill pins to the top, gamepad pins to the
+     bottom, hint floats just above the pad — nothing piles in one corner. */
+  .jumper-hud-wrap {
+    left: 0.6rem;
+    right: 0.6rem;
+    top: calc(0.6rem + env(safe-area-inset-top, 0px));
+    bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+    justify-content: flex-start;
+  }
+  .jumper-hud {
+    align-self: flex-start;
+    padding: 0.3rem 0.5rem;
+    gap: 0.45rem;
+    font-size: 0.66rem;
+  }
+  .jumper-hud__stats { gap: 0.4rem; }
+  .jumper-hud__score { font-size: 0.66rem; }
+  .jumper-drop-hint,
+  .jumper-blocked {
+    align-self: center;
+    order: 2;
+    max-width: 22rem;
+    margin: 0 0 0.5rem;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.64rem;
+    text-align: center;
+  }
+  .jumper-gamepad {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    order: 3;
+    margin-top: auto;
+    pointer-events: none;
+    padding-bottom: 0;
+  }
+  .jumper-gamepad__cluster { display: flex; gap: 0.55rem; pointer-events: auto; align-items: flex-end; }
+  /* Plus D-pad: 3x3 grid, arms connected through the hub */
+  .jumper-gamepad__dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 2.5rem);
+    grid-template-rows: repeat(3, 2.5rem);
+    pointer-events: auto;
+    filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.4));
+  }
+  .jumper-gamepad__dpad-btn {
+    appearance: none; cursor: pointer; touch-action: none; user-select: none;
+    -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    display: grid; place-items: center;
+    padding: 0; border: 0;
+    background: #c9c9d4; color: #2a2a30;
+    font-size: 1rem; font-weight: 700;
+  }
+  .jumper-gamepad__dpad-btn--up { grid-column: 2; grid-row: 1; border-radius: 10px 10px 0 0; }
+  .jumper-gamepad__dpad-btn--left { grid-column: 1; grid-row: 2; border-radius: 10px 0 0 10px; }
+  .jumper-gamepad__dpad-btn--right { grid-column: 3; grid-row: 2; border-radius: 0 10px 10px 0; }
+  .jumper-gamepad__dpad-btn--down { grid-column: 2; grid-row: 3; border-radius: 0 0 10px 10px; }
+  .jumper-gamepad__dpad-hub {
+    grid-column: 2; grid-row: 2;
+    background: #c9c9d4;
+    position: relative;
+  }
+  .jumper-gamepad__dpad-hub::after {
+    content: ""; position: absolute; inset: 32%;
+    border-radius: 50%;
+    background: #a9a9b6;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+  .jumper-gamepad__dpad-btn:active { background: var(--primary); color: var(--bg); }
+  .jumper-gamepad__btn {
+    appearance: none; cursor: pointer; touch-action: none; user-select: none;
+    -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    display: grid; place-items: center;
+    width: 2.9rem; height: 2.9rem; padding: 0;
+    border: 1.5px solid var(--border); border-radius: 50%;
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+    backdrop-filter: blur(6px);
+    color: var(--ink);
+    font-family: var(--font); font-size: 1rem; font-weight: 700;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  }
+  .jumper-gamepad__btn:active { transform: scale(0.93); }
+  .jumper-gamepad__btn--a {
+    border-color: var(--primary); color: var(--primary);
+    width: 3.4rem; height: 3.4rem; font-size: 1.15rem;
+    background: color-mix(in srgb, var(--primary) 16%, var(--panel));
+  }
+  .jumper-gamepad__btn--b { width: 2.7rem; height: 2.7rem; font-size: 0.9rem; }
+  .jumper-dpad { display: none; }
+}
+.jumper-dpad__btn--drop { border-style: dashed; }
+
+/* Mario-style fullscreen GAME OVER */
+.jumper-gameover {
+  position: fixed; inset: 0; z-index: 180;
+  display: grid; place-items: center;
+  padding: 1.25rem;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(3px);
+  pointer-events: auto;
+  animation: jumper-gameover-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes jumper-gameover-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.jumper-gameover__panel {
+  width: min(22rem, 100%);
+  padding: 1.5rem 1.5rem 1.35rem;
+  text-align: center;
+  background: #0d0d10;
+  border: 3px solid var(--primary);
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px #0d0d10, 0 0 0 6px var(--primary), 0 24px 60px rgba(0, 0, 0, 0.6);
+  font-family: var(--font);
+  animation: jumper-gameover-pop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes jumper-gameover-pop {
+  from { opacity: 0; transform: scale(0.92) translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.jumper-gameover__kicker {
+  margin: 0;
+  font-size: 0.68rem; font-weight: 700; letter-spacing: 0.22em;
+  color: var(--primary);
+}
+.jumper-gameover__title {
+  margin: 0.35rem 0 0;
+  font-size: 2rem; font-weight: 800; letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 3px 3px 0 var(--primary-deep, #7a2b12);
+}
+.jumper-gameover__stats { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.jumper-gameover__hint { margin: 0.4rem 0 0; font-size: 0.72rem; color: var(--muted); line-height: 1.5; }
+.jumper-gameover__actions { display: flex; gap: 0.6rem; justify-content: center; margin-top: 1.1rem; }
+.jumper-gameover__btn {
+  appearance: none; cursor: pointer;
+  padding: 0.55rem 1rem;
+  border: 1.5px solid var(--border); border-radius: 8px;
+  background: var(--element); color: var(--ink);
+  font-family: var(--font); font-size: 0.8rem; font-weight: 700;
+  transition: transform 120ms ease, border-color 150ms ease, color 150ms ease;
+}
+.jumper-gameover__btn:hover { border-color: var(--primary); color: var(--primary); }
+.jumper-gameover__btn:active { transform: scale(0.96); }
+.jumper-gameover__btn--primary { border-color: var(--primary); color: var(--primary); }
