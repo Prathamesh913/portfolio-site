@@ -73,7 +73,6 @@ export function CurrentlySection() {
     };
   }, []);
 
-  const anyLive = Object.values(data.sources).some((s) => s === "live");
   // One shared Trakt source: the latest item in Recently Watched supplies the
   // Watching artwork (and is reused verbatim when the titles match).
   const { snapshot: recent } = useRecentWatched();
@@ -88,12 +87,7 @@ export function CurrentlySection() {
 
   return (
     <section className="currently section-frame" id="currently" aria-label="Currently">
-      <div className="currently-head">
-        <h2>Currently</h2>
-        <p className="currently-updated" aria-live="polite">
-          {loading ? "Checking live sources…" : anyLive ? `Live · updated ${data.updatedAt}` : `Snapshot · ${data.updatedAt}`}
-        </p>
-      </div>
+      <h2>Currently</h2>
       {/* Skullet: fallback data is the measured sample, so the skeleton
           matches the real card layout exactly (no layout shift). */}
       <Skeleton id="currently" label="Loading currently" loading={loading}>

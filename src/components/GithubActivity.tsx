@@ -15,12 +15,14 @@ const BASE_STEP = 13; // cell + gap at natural scale
 const LABEL_H = 18;
 // Cap how far squares grow so a wide card never turns them into blocks.
 const MAX_SCALE = 1.8;
-// Rough half-width of the widest tooltip, so it never clips at the board edge.
-const TIP_INSET = 52;
+// Rough half-width of the widest tooltip, so edge cells flip alignment instead of clipping.
+const TIP_INSET = 68;
 // Top rows open the tooltip below the cell; the rest open it above.
 const TIP_BELOW_ROWS = 2;
 
 type Cursor = { col: number; row: number };
+
+type TipAlign = "left" | "center" | "right";
 
 type Tip = {
   month: string;
@@ -29,6 +31,7 @@ type Tip = {
   x: number;
   y: number;
   below: boolean;
+  align: TipAlign;
 };
 
 function weekdayOf(iso: string): number {
@@ -170,43 +173,55 @@ export function GithubActivity() {
   const streak = useMemo(() => (data ? currentStreak(data) : 0), [data]);
   const live = data?.source === "live";
 
-  const openTip = useCallback((day: ContributionDay, x: number, y: number, below: boolean) => {
-    const count = day.count;
-    const content = {
-      month: monthShort(day.date),
-      day: dayOfMonth(day.date),
-      count,
-    };
-    setTip({ ...content, x, y, below });
-  }, []);
+  const openTip = useCallback(
+    (day: ContributionDay, col: number, row: number, scrollerEl?: HTMLDivElement | null) => {
+      const scroller =
+        scrollerEl ??
+        cardRef.current?.querySelector<HTMLDivElement>(".github-scroll") ??
+        scrollRef.current;
+      const visibleLeft = scroller?.scrollLeft ?? 0;
+      const visibleWidth =
+        scroller && scroller.clientWidth > 0 ? scroller.clientWidth : layout.width;
+      const visibleRight = visibleLeft + visibleWidth;
 
-  // Keep the tooltip inside the visible slice of the board.
-  const clampX = useCallback((x: number) => {
-    const scroller = scrollRef.current;
-    const left = scroller?.scrollLeft ?? 0;
-    const width = scroller?.clientWidth ?? 0;
-    const min = left + TIP_INSET;
-    const max = Math.max(min, left + width - TIP_INSET);
-    return Math.min(Math.max(x, min), max);
-  }, []);
+      const cellLeft = col * layout.step;
+      const cellRight = cellLeft + layout.cell;
+      const cellCenter = cellLeft + layout.cell / 2;
+      const cellTop = LABEL_H + row * layout.step;
+      const cellBottom = cellTop + layout.cell;
+
+      const below = row < TIP_BELOW_ROWS;
+      const y = below ? cellBottom + 6 : cellTop - 6;
+
+      let align: TipAlign = "center";
+      let x = cellCenter;
+      if (cellCenter - TIP_INSET < visibleLeft) {
+        align = "left";
+        x = Math.max(visibleLeft, cellLeft);
+      } else if (cellCenter + TIP_INSET > visibleRight) {
+        align = "right";
+        x = Math.min(visibleRight, cellRight);
+      }
+
+      setTip({
+        month: monthShort(day.date),
+        day: dayOfMonth(day.date),
+        count: day.count,
+        x,
+        y,
+        below,
+        align,
+      });
+    },
+    [cardRef, layout]
+  );
 
   const onCellEnter = useCallback(
-    (event: React.MouseEvent<SVGRectElement>, day: ContributionDay) => {
-      const svg = event.currentTarget.ownerSVGElement;
-      if (!svg) return;
-      const board = svg.getBoundingClientRect();
-      const cell = event.currentTarget.getBoundingClientRect();
-      const row = weekdayOf(day.date);
-      const below = row < TIP_BELOW_ROWS;
-      const y = cell.top - board.top;
-      openTip(
-        day,
-        clampX(cell.left - board.left + cell.width / 2),
-        below ? y + cell.height + 6 : y - 6,
-        below
-      );
+    (event: React.MouseEvent<SVGRectElement>, day: ContributionDay, col: number, row: number) => {
+      const scroller = event.currentTarget.closest<HTMLDivElement>(".github-scroll");
+      openTip(day, col, row, scroller);
     },
-    [clampX, openTip]
+    [openTip]
   );
 
   const cells = useMemo(
@@ -223,7 +238,7 @@ export function GithubActivity() {
               height={layout.cell}
               rx={2}
               className={`gh-l${day.level} gh-cell`}
-              onMouseEnter={(event) => onCellEnter(event, day)}
+              onMouseEnter={(event) => onCellEnter(event, day, col, row)}
             />
           );
         })
@@ -241,25 +256,20 @@ export function GithubActivity() {
       if (!day) return;
       const row = weekdayOf(day.date);
       const col = next.col;
-      const below = row < TIP_BELOW_ROWS;
-      const y = LABEL_H + row * layout.step;
       setCursor({ col, row });
-      openTip(
-        day,
-        clampX(col * layout.step + layout.cell / 2),
-        below ? y + layout.cell + 6 : y - 6,
-        below
-      );
-      const scroller = scrollRef.current;
-      if (!scroller) return;
-      const cellLeft = col * layout.step;
-      const cellRight = cellLeft + layout.cell;
-      if (cellLeft < scroller.scrollLeft) scroller.scrollLeft = Math.max(0, cellLeft - 8);
-      else if (cellRight > scroller.scrollLeft + scroller.clientWidth) {
-        scroller.scrollLeft = cellRight - scroller.clientWidth + 8;
+      const scroller =
+        cardRef.current?.querySelector<HTMLDivElement>(".github-scroll") ?? scrollRef.current;
+      if (scroller) {
+        const cellLeft = col * layout.step;
+        const cellRight = cellLeft + layout.cell;
+        if (cellLeft < scroller.scrollLeft) scroller.scrollLeft = Math.max(0, cellLeft - 8);
+        else if (cellRight > scroller.scrollLeft + scroller.clientWidth) {
+          scroller.scrollLeft = cellRight - scroller.clientWidth + 8;
+        }
       }
+      openTip(day, col, row, scroller);
     },
-    [clampX, data, layout, openTip]
+    [cardRef, data, layout, openTip]
   );
 
   const onKeyDown = useCallback(
@@ -380,7 +390,7 @@ export function GithubActivity() {
             )}
             {tip && (
               <span
-                className={`github-tip${tip.below ? " is-below" : ""}`}
+                className={`github-tip${tip.below ? " is-below" : ""}${tip.align !== "center" ? ` is-${tip.align}` : ""}`}
                 style={{ left: tip.x, top: tip.y }}
                 aria-hidden="true"
               >
