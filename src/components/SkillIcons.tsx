@@ -175,10 +175,10 @@ export function SkillIcon({ name, size = 18 }: { name: string; size?: number }) 
 
 // Contact/social badges: the real brand marks where they exist (github, x,
 // linkedin), a document mark for the résumé.
-export function SocialIcon({ name }: { name: string }) {
+export function SocialIcon({ name, size = 20 }: { name: string; size?: number }) {
   const key = name.toLowerCase();
-  if (key.includes("Github")) return <GithubIcon />;
-  if (key === "x" || key.includes("twitter")) return <XIcon />;
-  if (key.includes("linkedin")) return <LinkedinIcon />;
-  return <SkillIcon name={name} />;
+  if (key.includes("Github")) return <GithubIcon size={size} />;
+  if (key === "x" || key.includes("twitter")) return <XIcon size={size} />;
+  if (key.includes("linkedin")) return <LinkedinIcon size={size} />;
+  return <SkillIcon name={name} size={size} />;
 }
