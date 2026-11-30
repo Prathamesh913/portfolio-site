@@ -1,6 +1,8 @@
+import { useEffect, useRef } from "react";
 import { RecentlyWatched } from "./RecentlyWatched";
 import { Bookshelf } from "./objects/Bookshelf";
 import { PhotoLine } from "./PhotoLine";
+import { GoToTop, ScrollProgress, SiteHeader } from "./SiteHeader";
 import { books, photos, youtubeChannel, youtubeVideos } from "../data/outsideOfWork";
 import { SkeletonUntilView } from "../lib/skullet";
 
@@ -94,5 +96,64 @@ export function OutsideOfWork() {
       <BooksBlock />
       <YouTubeBlock />
     </section>
+  );
+}
+
+export function OutsideOfWorkPage() {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    document.title = "Outside of Work — Prathamesh";
+    window.scrollTo(0, 0);
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div className="site-shell oow-page">
+      <ScrollProgress />
+      <GoToTop />
+      <a className="skip-link" href="#oow-content">Skip to content</a>
+
+      <SiteHeader
+        wordmarkHref="#/"
+        wordmarkLabel="Back to Prathamesh home"
+        wordmarkText={<>← prathamesh</>}
+        navLabel="Secondary navigation"
+      >
+        <a href="#oow-watching">watching</a>
+        <a href="#oow-photos">photos</a>
+        <a href="#oow-books">books</a>
+        <a href="#oow-youtube">youtube</a>
+      </SiteHeader>
+
+      <main id="main-content">
+        <header className="cs-header section-frame">
+          <p className="cs-kicker">Personal archive</p>
+          <h1 ref={headingRef} tabIndex={-1}>Outside of Work</h1>
+          <p className="cs-meta">
+            {books.length} books · {photos.length} photos · {youtubeVideos.length} videos
+          </p>
+          <p className="cs-summary">
+            A collection of things I enjoy outside of design — what I watch, photograph, read, and create.
+          </p>
+        </header>
+
+        <div className="outside-of-work section-frame" id="oow-content" tabIndex={-1}>
+          <div id="oow-watching">
+            <RecentlyWatched />
+          </div>
+          <PhotosBlock />
+          <BooksBlock />
+          <YouTubeBlock />
+        </div>
+
+        <footer className="site-footer section-frame">
+          <p>
+            <a href="#/">← back to portfolio</a>
+          </p>
+          <p className="footer-meta">© 2026 Prathamesh · <a href="#oow-content">top ↑</a></p>
+        </footer>
+      </main>
+    </div>
   );
 }
