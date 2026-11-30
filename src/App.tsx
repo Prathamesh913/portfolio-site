@@ -1,21 +1,24 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { bind } from "cuelume";
-import { blogPosts, blogSeries, buildProjects, experience, galleryItems, skills, socialLinks, toolkit } from "./data";
-import type { BlogPost, ExperienceItem, GalleryItem } from "./data";
+import { blogPosts, blogSeries, buildProjects, galleryItems, socialLinks } from "./data";
+import type { BlogPost, GalleryItem } from "./data";
 import { allCaseStudies, CASE_ORDER } from "./data/caseStudies";
 import type { CaseStudy } from "./data/caseStudies";
 import { CaseStudyPage } from "./components/CaseStudyPage";
 import { CurrentlySection } from "./components/CurrentlySection";
+import { ExperienceSection } from "./components/ExperienceSection";
 import { InitialLoader } from "./components/InitialLoader";
 import { GithubActivity } from "./components/GithubActivity";
 import { HireForm } from "./components/HireForm";
 import { ImageLightbox, useImageLightbox } from "./components/ImageLightbox";
-import { OutsideOfWork } from "./components/OutsideOfWork";
-import { SkillIcon, SocialIcon } from "./components/SkillIcons";
+import { OutsideOfWorkPage } from "./components/OutsideOfWork";
+import { SkillsSection } from "./components/SkillsSection";
+import { ToolkitSection } from "./components/ToolkitSection";
+import { SocialIcon } from "./components/SkillIcons";
 import { GoToTop, ScrollProgress, SiteHeader } from "./components/SiteHeader";
+import { ScrollJumper } from "./components/ScrollJumper";
 import { useInViewOnce } from "./lib/useInViewOnce";
 import { SkeletonUntilView } from "./lib/skullet";
-import { useChipStamp } from "./lib/useChipStamp";
 import { useKeyboardShortcuts } from "./lib/useKeyboardShortcuts";
 
 const GITHUB_URL = "https://github.com/Prathamesh913";
@@ -36,17 +39,13 @@ function getCaseSlug(): string | null {
   return match ? match[1] : null;
 }
 
-function isNonEmpty(value: string | undefined): value is string {
-  return !!value && value.trim().length > 0 && value.trim().toLowerCase() !== "placeholder";
+function isOutsideRoute(): boolean {
+  const hash = window.location.hash;
+  return hash === "#/outside" || hash === "#/outside-of-work";
 }
 
-/** Render `**metric**` spans as emphasized, non-color-only text. */
-function renderEmphasis(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith("**") && part.endsWith("**")
-      ? <strong className="exp-metric" key={i}>{part.slice(2, -2)}</strong>
-      : part
-  );
+function isNonEmpty(value: string | undefined): value is string {
+  return !!value && value.trim().length > 0 && value.trim().toLowerCase() !== "placeholder";
 }
 
 type ArchiveView = "gallery" | "blogs";
@@ -123,62 +122,6 @@ function galleryMeta(item: GalleryItem): string {
   return [item.type, item.year, item.device].filter((part): part is string => !!part).join(" · ");
 }
 
-// One experience row, collapsed by default. The whole head is the trigger;
-// details (highlights + supporting note) live in an animated panel. Single
-// open row at a time keeps the page compact — state lives in the parent.
-function ExperienceRow({
-  job,
-  index,
-  open,
-  onToggle,
-}: {
-  job: ExperienceItem;
-  index: number;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const headId = `exp-head-${index}`;
-  const panelId = `exp-panel-${index}`;
-  return (
-    <article className={`exp-row${open ? " is-open" : ""}`}>
-      <span className="exp-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-      <div className="exp-row__main">
-        <h3 className="exp-row__title" id={headId}>
-          <button
-            type="button"
-            className="exp-row__trigger"
-            aria-expanded={open}
-            aria-controls={panelId}
-            data-cuelume-open={open ? undefined : ""}
-            data-cuelume-close={open ? "" : undefined}
-            onClick={onToggle}
-          >
-            <span className="exp-row__role">
-              {job.role} <span className="exp-org">— {job.org}</span>
-            </span>
-            <span className="exp-period">{job.period}</span>
-            <span className="exp-row__chevron" aria-hidden="true">
-              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 8l5 5 5-5" />
-              </svg>
-            </span>
-          </button>
-        </h3>
-        <div className="exp-row__panel" id={panelId} role="region" aria-labelledby={headId}>
-          <div className="exp-row__panel-inner">
-            <ul className="exp-highlights">
-              {job.highlights.map((highlight) => (
-                <li key={highlight}>{renderEmphasis(highlight)}</li>
-              ))}
-            </ul>
-            {job.supporting && <p className="exp-supporting">{renderEmphasis(job.supporting)}</p>}
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-}
-
 function GallerySection() {
   const galleryEntries = galleryItems.map((item) => ({
     src: item.image.src,
@@ -188,7 +131,6 @@ function GallerySection() {
     title: item.title,
     meta: galleryMeta(item),
     description: item.description,
-    details: item.points,
   }));
   const lightbox = useImageLightbox("gallery-thumb");
 
@@ -241,7 +183,7 @@ function App() {
     catch { return true; }
   });
   const handleBootDone = useCallback(() => {
-    try { sessionStorage.setItem("portfolio-booted", "1"); } catch {}
+    try { sessionStorage.setItem("portfolio-booted", "1"); } catch { }
     setBooted(false);
   }, []);
 
@@ -258,17 +200,14 @@ function App() {
   ];
   const [activeSection, setActiveSection] = useState<string>("top");
   const [caseSlug, setCaseSlug] = useState<string | null>(getCaseSlug());
+  const [outsideRoute, setOutsideRoute] = useState<boolean>(isOutsideRoute());
   const [archiveView, setArchiveView] = useState<ArchiveView>(getArchiveView);
-  // Experience accordion: collapsed by default, one row open at a time.
-  const [openExp, setOpenExp] = useState<number | null>(null);
 
   const revealWork = useReveal<HTMLElement>();
   const revealArchive = useReveal<HTMLElement>();
   const revealExperience = useReveal<HTMLElement>();
+  const revealSkills = useReveal<HTMLElement>();
   const revealContact = useReveal<HTMLElement>();
-  // One-shot stamp entrances for the two chip grids.
-  const skillsStamp = useChipStamp<HTMLDivElement>();
-  const toolkitStamp = useChipStamp<HTMLDivElement>();
   // Keyboard instruments: t theme, w/a/e/c sections.
   useKeyboardShortcuts();
 
@@ -287,6 +226,7 @@ function App() {
       // routes — ignore them so they don't unload the current page.
       if (hash && !hash.startsWith("#/") && hash !== "#") return;
       setCaseSlug(getCaseSlug());
+      setOutsideRoute(isOutsideRoute());
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", onHashChange);
@@ -294,13 +234,14 @@ function App() {
   }, []);
 
   useEffect(() => {
-    // CaseStudyPage sets its own title; restore the default on home.
-    if (!caseSlug || !caseStudies[caseSlug]) {
+    // Subpages set their own title; restore the default on home.
+    if (!outsideRoute && (!caseSlug || !caseStudies[caseSlug])) {
       document.title = "Prathamesh | Design, build, explore";
     }
-  }, [caseSlug]);
+  }, [caseSlug, outsideRoute]);
 
   useEffect(() => {
+    if (outsideRoute || (caseSlug && caseStudies[caseSlug])) return;
     const ids = ["work", "archive", "experience", "contact"];
     const elements = ids
       .map((id) => document.getElementById(id))
@@ -315,7 +256,16 @@ function App() {
     );
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, []);
+  }, [caseSlug, outsideRoute]);
+
+  if (outsideRoute) {
+    return (
+      <>
+        {booted && <InitialLoader onDone={handleBootDone} />}
+        <OutsideOfWorkPage />
+      </>
+    );
+  }
 
   if (caseSlug && caseStudies[caseSlug]) {
     return (
@@ -330,239 +280,216 @@ function App() {
     <>
       {booted && <InitialLoader onDone={handleBootDone} />}
       <div className="site-shell">
-      <ScrollProgress />
-      <GoToTop />
-      <a className="skip-link" href="#work">Skip to work</a>
+        <ScrollProgress />
+        <GoToTop />
+        <ScrollJumper ready={!booted} />
+        <a className="skip-link" href="#work">Skip to work</a>
 
-      <SiteHeader
-        wordmarkHref="#top"
-        wordmarkLabel="Prathamesh home"
-        wordmarkText="prathamesh"
-        navLabel="Primary navigation"
-      >
-        <a href="#work" className={activeSection === "work" ? "is-active" : ""} data-shortcut="w" aria-keyshortcuts="w">work</a>
-        <a href="#archive" className={activeSection === "archive" ? "is-active" : ""} data-shortcut="a" aria-keyshortcuts="a">archive</a>
-        <a href="#experience" className={activeSection === "experience" ? "is-active" : ""} data-shortcut="e" aria-keyshortcuts="e">experience</a>
-        <a href={GITHUB_URL} target="_blank" rel="noreferrer">github</a>
-        <a href="#contact" className={activeSection === "contact" ? "is-active" : ""} data-shortcut="c" aria-keyshortcuts="c">contact</a>
-      </SiteHeader>
+        <SiteHeader
+          wordmarkHref="#top"
+          wordmarkLabel="Prathamesh home"
+          wordmarkText="prathamesh"
+          navLabel="Primary navigation"
+        >
+          <a href="#work" className={activeSection === "work" ? "is-active" : ""} data-shortcut="w" aria-keyshortcuts="w">work</a>
+          <a href="#archive" className={activeSection === "archive" ? "is-active" : ""} data-shortcut="a" aria-keyshortcuts="a">archive</a>
+          <a href="#experience" className={activeSection === "experience" ? "is-active" : ""} data-shortcut="e" aria-keyshortcuts="e">experience</a>
+          <a href="#/outside">outside</a>
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer">github</a>
+          <a href="#contact" className={activeSection === "contact" ? "is-active" : ""} data-shortcut="c" aria-keyshortcuts="c">contact</a>
+        </SiteHeader>
 
-      <main id="main-content">
-        <section className="intro section-frame" id="top">
-          <h1>Prathamesh</h1>
-          <p>I design interfaces for operational software and build small tools.</p>
-        </section>
+        <main id="main-content">
+          <section className="intro section-frame" id="top">
+            <h1>Prathamesh Jadhav</h1>
+            <p>I design interfaces for operational software and build small tools.</p>
+          </section>
 
-        <CurrentlySection />
+          <CurrentlySection />
 
-        <GithubActivity />
+          <GithubActivity />
 
-        <section className={`work section-frame ${revealWork.revealClass}`} ref={revealWork.ref} id="work" aria-label="Work">
-          <h2>Work <span className="section-count">{caseProjects.length} case studies · {toolProjects.length} tools</span></h2>
+          <section className={`work section-frame ${revealWork.revealClass}`} ref={revealWork.ref} id="work" aria-label="Work">
+            <h2>Work <span className="section-count">{caseProjects.length} case studies · {toolProjects.length} tools</span></h2>
 
-          <div className="collections-strip" role="list" tabIndex={0} aria-label={`Case studies: scrollable list, ${caseProjects.length} projects`}>
-            {caseProjects.map((cs) => {
-              const preview = cs.galleries[0]?.screens[0];
-              const isExploration = cs.kind === "exploration";
-              const context = isExploration ? "Independent" : cs.company;
-              const kindLabel = isExploration ? "exploration" : "case study";
-              const actionLabel = isExploration ? "View exploration" : "Read case study";
-              const href = `#/work/${cs.slug}`;
-              return (
-                <article className="coll-card coll-card--project" role="listitem" key={cs.slug} id={cs.slug}>
-                  {preview && (
-                    <a className="coll-media coll-media--link" href={href} aria-label={`Open ${cs.title} ${kindLabel}`}>
-                      <img className="coll-cover coll-project-cover" src={preview.src} alt="" loading="lazy" decoding="async" width={preview.w} height={preview.h} />
-                      <span className="coll-media__cta" aria-hidden="true">View <span className="coll-link__arrow">→</span></span>
-                    </a>
-                  )}
-                  <h3 className="coll-title"><a className="work-title-link" href={href}>{cs.title}</a></h3>
-                  <p className="coll-meta">{context} · {kindLabel} · {cs.year}</p>
-                  <p className="coll-desc">{cs.cardSummary ?? cs.summary}</p>
-                  <p className="coll-links">
-                    <a className="coll-link coll-link--primary" href={href}>
-                      {actionLabel}<span className="coll-link__arrow" aria-hidden="true">→</span>
-                    </a>
-                    {cs.marketplaceUrl && (
-                      <a href={cs.marketplaceUrl} target="_blank" rel="noreferrer">
-                        Marketplace ↗<span className="sr-only">: {cs.title} on the Omarchy marketplace (opens in a new tab)</span>
+            <div className="collections-strip" role="list" tabIndex={0} aria-label={`Case studies: scrollable list, ${caseProjects.length} projects`}>
+              {caseProjects.map((cs) => {
+                const preview = cs.galleries[0]?.screens[0];
+                const isExploration = cs.kind === "exploration";
+                const context = isExploration ? "Independent" : cs.company;
+                const kindLabel = isExploration ? "exploration" : "case study";
+                const actionLabel = isExploration ? "View exploration" : "Read case study";
+                const href = `#/work/${cs.slug}`;
+                return (
+                  <article className="coll-card coll-card--project" role="listitem" key={cs.slug} id={cs.slug}>
+                    {preview && (
+                      <a className="coll-media coll-media--link" href={href} aria-label={`Open ${cs.title} ${kindLabel}`}>
+                        <img className="coll-cover coll-project-cover" src={preview.src} alt="" loading="lazy" decoding="async" width={preview.w} height={preview.h} />
+                        <span className="coll-media__cta" aria-hidden="true">View <span className="coll-link__arrow">→</span></span>
                       </a>
                     )}
-                  </p>
-                </article>
-              );
-            })}
-          </div>
+                    <h3 className="coll-title"><a className="work-title-link" href={href}>{cs.title}</a></h3>
+                    <p className="coll-meta">{context} · {kindLabel} · {cs.year}</p>
+                    <p className="coll-desc">{cs.cardSummary ?? cs.summary}</p>
+                    <p className="coll-links">
+                      <a className="coll-link coll-link--primary" href={href}>
+                        {actionLabel}<span className="coll-link__arrow" aria-hidden="true">→</span>
+                      </a>
+                      {cs.marketplaceUrl && (
+                        <a href={cs.marketplaceUrl} target="_blank" rel="noreferrer">
+                          Marketplace ↗<span className="sr-only">: {cs.title} on the Omarchy marketplace (opens in a new tab)</span>
+                        </a>
+                      )}
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
 
-          <h3 className="work-group-label">Playground</h3>
-          <div className="collections-strip" role="list" tabIndex={0} aria-label={`Playground: scrollable list, ${toolProjects.length} tools`}>
-            {toolProjects.map((project) => {
-              const primaryHref = project.liveUrl ?? project.marketplaceUrl;
-              const primaryLabel = project.liveUrl ? "Visit" : "View marketplace";
-              const primaryArrow = project.liveUrl ? "↗" : "→";
-              const secondary = [
-                project.repositoryUrl && {
-                  href: project.repositoryUrl,
-                  label: "GitHub",
-                  note: `${project.title} repository`,
-                },
-                project.marketplaceUrl &&
+            <h3 className="work-group-label">Playground</h3>
+            <div className="collections-strip" role="list" tabIndex={0} aria-label={`Playground: scrollable list, ${toolProjects.length} tools`}>
+              {toolProjects.map((project) => {
+                const primaryHref = project.liveUrl ?? project.marketplaceUrl;
+                const primaryLabel = project.liveUrl ? "Visit" : "View marketplace";
+                const primaryArrow = project.liveUrl ? "↗" : "→";
+                const secondary = [
+                  project.repositoryUrl && {
+                    href: project.repositoryUrl,
+                    label: "GitHub",
+                    note: `${project.title} repository`,
+                  },
+                  project.marketplaceUrl &&
                   project.marketplaceUrl !== primaryHref && {
                     href: project.marketplaceUrl,
                     label: "Marketplace",
                     note: `${project.title} on the Omarchy marketplace`,
                   },
-              ].filter((link): link is { href: string; label: string; note: string } => !!link);
-              return (
-                <article className="coll-card" role="listitem" key={project.slug} id={project.slug}>
-                  {project.cover && !project.cover.src.includes("/placeholder/") && (
-                    <span className="coll-media">
-                      <img className="coll-cover coll-project-cover" src={project.cover.src} alt="" loading="lazy" decoding="async" />
-                    </span>
-                  )}
-                  <h3 className="coll-title">{project.title}</h3>
-                  <p className="coll-meta">
-                    Independent{project.openSource ? " · open source" : ""}
-                    {" · "}
-                    {project.status === "live"
-                      ? (<><span className="live-dot" aria-hidden="true">●</span> live</>)
-                      : project.status}
-                    {isNonEmpty(project.year) ? ` · ${project.year}` : ""}
-                  </p>
-                  <p className="coll-desc">{project.cardSummary ?? project.tagline ?? project.description}</p>
-                  {(primaryHref || secondary.length > 0) && (
-                    <p className="coll-links">
-                      {primaryHref && (
-                        <a className="coll-link coll-link--primary" href={primaryHref} target="_blank" rel="noreferrer">
-                          {primaryLabel}<span className="coll-link__arrow" aria-hidden="true">{primaryArrow}</span>
-                          <span className="sr-only"> (opens in a new tab)</span>
-                        </a>
-                      )}
-                      {secondary.map((link) => (
-                        <a key={link.label} href={link.href} target="_blank" rel="noreferrer">
-                          {link.label} ↗<span className="sr-only">: {link.note} (opens in a new tab)</span>
-                        </a>
-                      ))}
-                    </p>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className={`collections section-frame ${revealArchive.revealClass}`} ref={revealArchive.ref} id="archive" aria-label="Archive">
-          <div className="collections-head">
-            <h2>Archive <span className="section-count">{galleryItems.length} images · {blogPosts.length} posts</span></h2>
-            <div className="collections-toggle" role="group" aria-label="Switch between gallery and blogs">
-              <button type="button" aria-pressed={archiveView === "gallery"} data-cuelume-select onClick={() => toggleArchiveView("gallery")}>Gallery</button>
-              <button type="button" aria-pressed={archiveView === "blogs"} data-cuelume-select onClick={() => toggleArchiveView("blogs")}>Blogs</button>
-            </div>
-          </div>
-
-          {archiveView === "gallery" ? (
-            <div className="archive-panel" key="gallery">
-              <GallerySection />
-            </div>
-          ) : (
-            <div className="archive-panel" key="blogs">
-              {(() => {
-                const seriesPosts = blogPosts.filter((p) => p.series === "enterprise-ux").sort((a, b) => (a.seriesOrder ?? 0) - (b.seriesOrder ?? 0));
-                const standalonePosts = blogPosts.filter((p) => !p.series).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+                ].filter((link): link is { href: string; label: string; note: string } => !!link);
                 return (
-                  <>
-                    <h3 className="blog-series-label">{blogSeries["enterprise-ux"]}<span> · series · {seriesPosts.length} parts</span></h3>
-                    <div className="collections-strip" role="list" tabIndex={0} aria-label={`Enterprise UX series: scrollable list, ${seriesPosts.length} articles`}>
-                      {seriesPosts.map((post) => <BlogCard key={post.slug} post={post} />)}
-                    </div>
-                    <h3 className="blog-series-label">Articles<span> · {standalonePosts.length}</span></h3>
-                    <div className="collections-strip" role="list" tabIndex={0} aria-label={`Articles: scrollable list, ${standalonePosts.length} articles`}>
-                      {standalonePosts.map((post) => <BlogCard key={post.slug} post={post} />)}
-                    </div>
-                  </>
+                  <article className="coll-card" role="listitem" key={project.slug} id={project.slug}>
+                    {project.cover && !project.cover.src.includes("/placeholder/") && (
+                      <span className="coll-media">
+                        <img className="coll-cover coll-project-cover" src={project.cover.src} alt="" loading="lazy" decoding="async" />
+                      </span>
+                    )}
+                    <h3 className="coll-title">{project.title}</h3>
+                    <p className="coll-meta">
+                      Independent{project.openSource ? " · open source" : ""}
+                      {" · "}
+                      {project.status === "live"
+                        ? (<><span className="live-dot" aria-hidden="true">●</span> live</>)
+                        : project.status}
+                      {isNonEmpty(project.year) ? ` · ${project.year}` : ""}
+                    </p>
+                    <p className="coll-desc">{project.cardSummary ?? project.tagline ?? project.description}</p>
+                    {(primaryHref || secondary.length > 0) && (
+                      <p className="coll-links">
+                        {primaryHref && (
+                          <a className="coll-link coll-link--primary" href={primaryHref} target="_blank" rel="noreferrer">
+                            {primaryLabel}<span className="coll-link__arrow" aria-hidden="true">{primaryArrow}</span>
+                            <span className="sr-only"> (opens in a new tab)</span>
+                          </a>
+                        )}
+                        {secondary.map((link) => (
+                          <a key={link.label} href={link.href} target="_blank" rel="noreferrer">
+                            {link.label} ↗<span className="sr-only">: {link.note} (opens in a new tab)</span>
+                          </a>
+                        ))}
+                      </p>
+                    )}
+                  </article>
                 );
-              })()}
+              })}
             </div>
-          )}
-        </section>
+          </section>
 
-        <div id="experience" className="experience-anchor" aria-hidden="true" />
-
-        <section className={`experience section-frame ${revealExperience.revealClass}`} ref={revealExperience.ref} aria-label="Experience">
-          <h2>Experience</h2>
-          {/* Below-fold static list: measured skeleton until first view. */}
-          <SkeletonUntilView id="experience" label="Loading experience">
-          <div className="exp-list">
-            {experience.map((job, i) => (
-              <ExperienceRow
-                key={`${job.org}-${job.period}`}
-                job={job}
-                index={i}
-                open={openExp === i}
-                onToggle={() => setOpenExp(openExp === i ? null : i)}
-              />
-            ))}
-          </div>
-          </SkeletonUntilView>
-        </section>
-
-        <section className="skills section-frame" aria-label="Skills">
-          <h2>Skills</h2>
-          <div className="skills-grid">
-            {skills.map((group) => (
-              <section className="skills-group" key={group.label} aria-labelledby={`skills-${group.label.toLowerCase()}`}>
-                <h3 id={`skills-${group.label.toLowerCase()}`}>
-                  {group.label}
-                </h3>
-                <div className="skill-chips chip-stamp" ref={skillsStamp}>
-                  {group.items.map((item) => (
-                    <span className="skill-chip" key={item}>
-                      <span className="skill-chip__icon" aria-hidden="true"><SkillIcon name={item} /></span>
-                      {item}
-                    </span>
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        </section>
-
-        <section className="toolkit section-frame" aria-label="Current toolkit">
-          <h2>Toolkit</h2>
-          <div className="toolkit-chips chip-stamp" ref={toolkitStamp}>
-            {toolkit.split(" · ").map((tool) => (
-              <span className="tool-chip" key={tool}>
-                <span className="tool-chip__icon" aria-hidden="true"><SkillIcon name={tool} /></span>
-                {tool}
-              </span>
-            ))}
-          </div>
-        </section>
-
-        <OutsideOfWork />
-
-        <footer className={`site-footer section-frame ${revealContact.revealClass}`} ref={revealContact.ref} id="contact">
-          <HireForm />
-
-          <div className="contact-links">
-            <h3 className="contact-links__title">reach out to me at</h3>
-            <div className="skill-chips">
-              {contactLinks.map((link) => (
-                <a className="skill-chip" href={link.href} target="_blank" rel="noreferrer" key={link.label} data-cuelume-tap>
-                  <span className="skill-chip__icon" aria-hidden="true"><SocialIcon name={link.label} /></span>
-                  {link.label}
-                  <span className="sr-only">: {link.note} (opens in a new tab)</span>
-                </a>
-              ))}
+          <section className={`collections section-frame ${revealArchive.revealClass}`} ref={revealArchive.ref} id="archive" aria-label="Archive">
+            <div className="collections-head">
+              <h2>Archive <span className="section-count">{galleryItems.length} images · {blogPosts.length} posts</span></h2>
+              <div className="collections-toggle" role="group" aria-label="Switch between gallery and blogs">
+                <button type="button" aria-pressed={archiveView === "gallery"} data-cuelume-select onClick={() => toggleArchiveView("gallery")}>Gallery</button>
+                <button type="button" aria-pressed={archiveView === "blogs"} data-cuelume-select onClick={() => toggleArchiveView("blogs")}>Blogs</button>
+              </div>
             </div>
-          </div>
 
-          <p className="footer-meta">
-            <LocalClock /> · <span className="footer-keys">t theme · w/a/e/c sections · ← → images</span>
-          </p>
-          <p className="footer-meta">© 2026 Prathamesh · <a href="#top">top ↑</a></p>
-        </footer>
-      </main>
+            {archiveView === "gallery" ? (
+              <div className="archive-panel" key="gallery">
+                <GallerySection />
+              </div>
+            ) : (
+              <div className="archive-panel" key="blogs">
+                {(() => {
+                  const seriesPosts = blogPosts.filter((p) => p.series === "enterprise-ux").sort((a, b) => (a.seriesOrder ?? 0) - (b.seriesOrder ?? 0));
+                  const standalonePosts = blogPosts.filter((p) => !p.series).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+                  return (
+                    <>
+                      <h3 className="blog-series-label">{blogSeries["enterprise-ux"]}<span> · series · {seriesPosts.length} parts</span></h3>
+                      <div className="collections-strip" role="list" tabIndex={0} aria-label={`Enterprise UX series: scrollable list, ${seriesPosts.length} articles`}>
+                        {seriesPosts.map((post) => <BlogCard key={post.slug} post={post} />)}
+                      </div>
+                      <h3 className="blog-series-label">Articles<span> · {standalonePosts.length}</span></h3>
+                      <div className="collections-strip" role="list" tabIndex={0} aria-label={`Articles: scrollable list, ${standalonePosts.length} articles`}>
+                        {standalonePosts.map((post) => <BlogCard key={post.slug} post={post} />)}
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+          </section>
+
+          <div id="experience" className="experience-anchor" aria-hidden="true" />
+
+          <section className={`experience section-frame ${revealExperience.revealClass}`} ref={revealExperience.ref} aria-label="Experience">
+            <h2>Experience</h2>
+            {/* Below-fold static list: measured skeleton until first view. */}
+            <SkeletonUntilView id="experience" label="Loading experience">
+              <ExperienceSection />
+            </SkeletonUntilView>
+          </section>
+
+          <section className={`skills section-frame ${revealSkills.revealClass}`} ref={revealSkills.ref} aria-label="Skills">
+            <h2>Skills</h2>
+            <SkillsSection />
+          </section>
+
+          <section className="toolkit section-frame" aria-label="Current toolkit">
+            <h2>Toolkit</h2>
+            <ToolkitSection />
+          </section>
+
+          <footer className={`site-footer section-frame ${revealContact.revealClass}`} ref={revealContact.ref} id="contact">
+            <HireForm />
+
+            <div className="contact-links">
+              <h3 className="contact-links__title">reach out to me at</h3>
+              <div className="skill-chips">
+                {contactLinks.map((link) => (
+                  <a className="skill-chip" href={link.href} target="_blank" rel="noreferrer" key={link.label} data-cuelume-tap>
+                    <span className="skill-chip__icon" aria-hidden="true"><SocialIcon name={link.label} /></span>
+                    {link.label}
+                    <span className="sr-only">: {link.note} (opens in a new tab)</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            <p className="footer-meta">
+              <LocalClock /> · <span className="footer-keys">t theme · w/a/e/c sections · ← → images</span>
+            </p>
+            <p className="footer-meta">
+              © 2026 Prathamesh · <a href="#top">top ↑</a> ·{" "}
+              <button
+                type="button"
+                className="footer-play"
+                data-cuelume-tap
+                onClick={() => window.dispatchEvent(new CustomEvent("portfolio:play-game"))}
+              >
+                play mini-game
+              </button>
+            </p>
+          </footer>
+        </main>
       </div>
     </>
   );

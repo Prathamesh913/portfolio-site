@@ -1,0 +1,1841 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { play } from "cuelume";
+
+const CARD_SELECTOR = ".currently-card, .github-card, .coll-card, .gallery-card";
+const PLATFORM_SELECTOR = `${CARD_SELECTOR}, .site-footer`;
+const DISMISS_KEY = "portfolio-game-invite-dismissed";
+const INVITE_DELAY_MS = 1500;
+const INVITE_AUTO_HIDE_MS = 8500;
+const DROP_DURATION_MS = 380;
+const JUMP_DURATION_MS = 420;
+const CELEBRATE_DURATION_MS = 380;
+const LAND_SQUASH_MS = 140;
+const IDLE_DELAY_MS = 2600;
+const SOUND_COOLDOWN_MS = 140;
+
+// Platformer physics constants (px / sec)
+const WALK_SPEED = 240;
+const JUMP_VELOCITY = -470;
+const STOMP_BOUNCE_VELOCITY = -290;
+const GRAVITY = 1350;
+const BUG_SPEED = 42;
+
+type GameMode = "waiting" | "invite" | "playing" | "off";
+type Pose = "stand" | "walk" | "jump" | "land" | "idle";
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface ClippedRect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  width: number;
+  height: number;
+  rawLeft: number;
+  rawWidth: number;
+}
+
+interface DustPuff {
+  id: number;
+  x: number;
+  y: number;
+}
+
+interface PopBadge {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+}
+
+interface Platform {
+  el: Element;
+  left: number;
+  right: number;
+  top: number;
+}
+
+interface CoinEntity {
+  id: string;
+  el: Element;
+  ratioX: number;
+  offsetY: number;
+}
+
+interface BugEntity {
+  id: string;
+  el: Element;
+  offsetX: number;
+  dir: 1 | -1;
+  squishingUntil: number;
+}
+
+interface ConfettiPiece {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  rot: number;
+  vrot: number;
+  color: string;
+  alpha: number;
+}
+
+function getClippedRect(el: Element): ClippedRect | null {
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  let left = rect.left;
+  let right = rect.right;
+  const strip = el.closest(".collections-strip, .gallery-strip");
+  if (strip) {
+    const sr = strip.getBoundingClientRect();
+    left = Math.max(left, sr.left);
+    right = Math.min(right, sr.right);
+  }
+  if (right <= left + 16) return null;
+  return {
+    left,
+    right,
+    top: rect.top,
+    bottom: rect.bottom,
+    width: right - left,
+    height: rect.height,
+    rawLeft: rect.left,
+    rawWidth: rect.width,
+  };
+}
+
+function isCardVisible(cr: ClippedRect | null): cr is ClippedRect {
+  return (
+    cr !== null &&
+    cr.width >= 36 &&
+    cr.right > 24 &&
+    cr.left < window.innerWidth - 24 &&
+    cr.bottom > 56 &&
+    cr.top < window.innerHeight - 24
+  );
+}
+
+function getCardPerch(el: Element, forward = false): Point {
+  const cr = getClippedRect(el);
+  if (!cr) {
+    const rect = el.getBoundingClientRect();
+    return { x: rect.left + (forward ? 196 : 24) + window.scrollX, y: rect.top + window.scrollY };
+  }
+  const minX = Math.max(cr.left + 20, 20);
+  const maxX = Math.min(cr.right - 20, window.innerWidth - 20);
+  const preferred = cr.left + (forward ? Math.min(cr.width * 0.68, 196) : Math.min(cr.width * 0.28, 64));
+  const x = Math.min(Math.max(preferred, minX), Math.max(minX, maxX));
+  return {
+    x: x + window.scrollX,
+    y: cr.top + window.scrollY,
+  };
+}
+
+function getPlatforms(): Platform[] {
+  const nodes = Array.from(document.querySelectorAll(PLATFORM_SELECTOR));
+  const list: Platform[] = [];
+  for (const el of nodes) {
+    const cr = getClippedRect(el);
+    if (!cr || cr.width < 24) continue;
+    list.push({
+      el,
+      left: cr.left + window.scrollX,
+      right: cr.right + window.scrollX,
+      top: cr.top + window.scrollY,
+    });
+  }
+  return list;
+}
+
+function pickTargetCard(): Element | null {
+  const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48;
+  const selector = atBottom ? PLATFORM_SELECTOR : CARD_SELECTOR;
+  const nodes = Array.from(document.querySelectorAll(selector));
+  const visible: { el: Element; rect: ClippedRect }[] = [];
+  for (const el of nodes) {
+    const cr = getClippedRect(el);
+    if (isCardVisible(cr)) visible.push({ el, rect: cr });
+  }
+
+  if (visible.length === 0) return null;
+
+  if (window.scrollY < 32) {
+    return visible[0].el;
+  }
+
+  if (atBottom) {
+    const footer = visible.find((v) => v.el.classList.contains("site-footer"));
+    if (footer) return footer.el;
+  }
+
+  const focalY = window.innerHeight * 0.38;
+  let best = visible[0];
+  let bestDist = Math.abs(best.rect.top - focalY);
+
+  for (let i = 1; i < visible.length; i++) {
+    const dist = Math.abs(visible[i].rect.top - focalY);
+    if (dist < bestDist) {
+      best = visible[i];
+      bestDist = dist;
+    }
+  }
+  return best.el;
+}
+
+function isKeyboardBlocked(target: EventTarget | null): boolean {
+  if (document.querySelector('[role="dialog"]')) return true;
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  if (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName)) return true;
+  if (el.closest(".github-scroll, .oow-photo-line")) return true;
+  return false;
+}
+
+function buildCoinsAndBugs(
+  collectedSet: Set<string>,
+  squishedSet: Set<string>
+): { coins: CoinEntity[]; bugs: BugEntity[] } {
+  const coins: CoinEntity[] = [];
+  const bugs: BugEntity[] = [];
+
+  const currently = Array.from(document.querySelectorAll(".currently-card"));
+  currently.forEach((el, idx) => {
+    const id = `coin-currently-${idx}`;
+    if (idx === 0 && !collectedSet.has(id)) {
+      coins.push({ id, el, ratioX: 0.78, offsetY: 22 });
+    }
+  });
+
+  const github = document.querySelector(".github-card");
+  if (github) {
+    const coinId = "coin-github-0";
+    if (!collectedSet.has(coinId)) {
+      coins.push({ id: coinId, el: github, ratioX: 0.52, offsetY: 22 });
+    }
+    const bugId = "bug-github-0";
+    if (!squishedSet.has(bugId)) {
+      bugs.push({ id: bugId, el: github, offsetX: 140, dir: 1, squishingUntil: 0 });
+    }
+  }
+
+  const collCards = Array.from(document.querySelectorAll(".coll-card"));
+  let collCoinCount = 0;
+  let collBugCount = 0;
+  collCards.forEach((el, idx) => {
+    const key = el.id || `coll-${idx}`;
+    if (idx % 2 === 0 && collCoinCount < 5) {
+      const coinId = `coin-${key}`;
+      collCoinCount += 1;
+      if (!collectedSet.has(coinId)) {
+        coins.push({ id: coinId, el, ratioX: 0.66, offsetY: 22 });
+      }
+    }
+    if ((idx === 1 || idx === 3) && collBugCount < 2) {
+      const bugId = `bug-${key}`;
+      collBugCount += 1;
+      if (!squishedSet.has(bugId)) {
+        bugs.push({ id: bugId, el, offsetX: 90, dir: -1, squishingUntil: 0 });
+      }
+    }
+  });
+
+  const galleryCards = Array.from(document.querySelectorAll(".gallery-card"));
+  let galCoinCount = 0;
+  galleryCards.forEach((el, idx) => {
+    if (idx % 3 === 0 && galCoinCount < 3) {
+      const coinId = `coin-gallery-${idx}`;
+      galCoinCount += 1;
+      if (!collectedSet.has(coinId)) {
+        coins.push({ id: coinId, el, ratioX: 0.55, offsetY: 20 });
+      }
+    }
+  });
+
+  return { coins, bugs };
+}
+
+function formatRunTime(ms: number): string {
+  const totalSec = Math.max(0, ms / 1000);
+  if (totalSec < 60) return `${totalSec.toFixed(1)}s`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = (totalSec % 60).toFixed(1).padStart(4, "0");
+  return `${mins}:${secs}`;
+}
+
+function wasDismissed(): boolean {
+  try {
+    return sessionStorage.getItem(DISMISS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markDismissed(): void {
+  try {
+    sessionStorage.setItem(DISMISS_KEY, "1");
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function FullscreenConfetti({ burstId, onDone }: { burstId: number; onDone: () => void }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resize = () => {
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+
+    const styles = getComputedStyle(document.documentElement);
+    const primary = styles.getPropertyValue("--primary").trim() || "#EC5B2B";
+    const info = styles.getPropertyValue("--info").trim() || "#6ba1e6";
+    const ink = styles.getPropertyValue("--ink").trim() || "#eeeeee";
+    const palette = [primary, "#c94d24", info, "#8bb8ee", ink];
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const pieces: ConfettiPiece[] = Array.from({ length: 110 }, (_, i) => {
+      const fromLeft = i % 2 === 0;
+      return {
+        x: fromLeft ? w * (0.1 + Math.random() * 0.35) : w * (0.55 + Math.random() * 0.35),
+        y: -12 - Math.random() * (h * 0.35),
+        vx: (Math.random() - 0.5) * 260,
+        vy: 140 + Math.random() * 240,
+        w: 6 + Math.random() * 5,
+        h: 4 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 9,
+        color: palette[i % palette.length],
+        alpha: 1,
+      };
+    });
+
+    let last = performance.now();
+    let raf = 0;
+
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+      let alive = 0;
+      for (const p of pieces) {
+        p.vy += 320 * dt;
+        p.vx *= 0.992;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vrot * dt;
+
+        if (p.y > window.innerHeight * 0.78) {
+          p.alpha = Math.max(0, p.alpha - dt * 1.4);
+        }
+
+        if (p.y < window.innerHeight + 30 && p.alpha > 0.02) {
+          alive += 1;
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+      }
+
+      if (alive > 0) {
+        raf = requestAnimationFrame(frame);
+      } else {
+        onDone();
+      }
+    };
+
+    raf = requestAnimationFrame(frame);
+    window.addEventListener("resize", resize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+    };
+  }, [burstId, onDone]);
+
+  return <canvas ref={canvasRef} className="jumper-confetti" aria-hidden="true" />;
+}
+
+function PixelSprite({ pose, walkFrame }: { pose: Pose; walkFrame: boolean }) {
+  const jumping = pose === "jump";
+  const walkingStride = pose === "walk" && walkFrame;
+
+  return (
+    <svg
+      className="scroll-jumper__sprite"
+      width="24"
+      height="28"
+      viewBox="0 0 12 14"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+    >
+      {/* Cap */}
+      <rect x="3" y="0" width="5" height="1" fill="var(--primary)" />
+      <rect x="2" y="1" width="8" height="1" fill="var(--primary-deep)" />
+      {/* Hair / Visor shadow */}
+      <rect x="2" y="2" width="3" height="1" fill="var(--primary-deep)" />
+      <rect x="5" y="2" width="4" height="1" fill="#f3c6a5" />
+      {/* Face */}
+      <rect x="1" y="3" width="1" height="2" fill="var(--primary-deep)" />
+      <rect x="2" y="3" width="1" height="2" fill="#f3c6a5" />
+      <rect x="3" y="3" width="1" height="1" fill="var(--primary-deep)" />
+      <rect x="4" y="3" width="3" height="1" fill="#f3c6a5" />
+      <rect x="7" y="3" width="1" height="1" fill="#141414" />
+      <rect x="8" y="3" width="2" height="1" fill="#f3c6a5" />
+      {/* Mustache & jaw */}
+      <rect x="3" y="4" width="4" height="1" fill="#f3c6a5" />
+      <rect x="7" y="4" width="3" height="1" fill="#141414" />
+      <rect x="3" y="5" width="6" height="1" fill="#f3c6a5" />
+      {/* Torso / Overalls */}
+      {jumping ? (
+        <>
+          <rect x="9" y="4" width="2" height="2" fill="#f3c6a5" />
+          <rect x="2" y="6" width="7" height="2" fill="var(--primary)" />
+          <rect x="1" y="7" width="2" height="2" fill="#f3c6a5" />
+          <rect x="3" y="6" width="5" height="4" fill="var(--info)" />
+          <rect x="4" y="7" width="1" height="1" fill="var(--ink)" />
+          <rect x="7" y="7" width="1" height="1" fill="var(--ink)" />
+          <rect x="2" y="10" width="3" height="2" fill="var(--info)" />
+          <rect x="7" y="9" width="3" height="2" fill="var(--info)" />
+          <rect x="1" y="12" width="3" height="2" fill="var(--primary-deep)" />
+          <rect x="8" y="11" width="3" height="2" fill="var(--primary-deep)" />
+        </>
+      ) : walkingStride ? (
+        <>
+          <rect x="2" y="6" width="8" height="2" fill="var(--primary)" />
+          <rect x="0" y="7" width="2" height="2" fill="#f3c6a5" />
+          <rect x="10" y="6" width="2" height="2" fill="#f3c6a5" />
+          <rect x="3" y="6" width="6" height="4" fill="var(--info)" />
+          <rect x="4" y="7" width="1" height="1" fill="var(--ink)" />
+          <rect x="7" y="7" width="1" height="1" fill="var(--ink)" />
+          <rect x="2" y="10" width="2" height="2" fill="var(--info)" />
+          <rect x="8" y="10" width="2" height="2" fill="var(--info)" />
+          <rect x="1" y="12" width="3" height="2" fill="var(--primary-deep)" />
+          <rect x="8" y="12" width="3" height="2" fill="var(--primary-deep)" />
+        </>
+      ) : (
+        <>
+          <rect x="2" y="6" width="8" height="2" fill="var(--primary)" />
+          <rect x="1" y="7" width="2" height="2" fill="#f3c6a5" />
+          <rect x="9" y="7" width="2" height="2" fill="#f3c6a5" />
+          <rect x="3" y="6" width="6" height="4" fill="var(--info)" />
+          <rect x="4" y="7" width="1" height="1" fill="var(--ink)" />
+          <rect x="7" y="7" width="1" height="1" fill="var(--ink)" />
+          <rect x="3" y="10" width="2" height="2" fill="var(--info)" />
+          <rect x="7" y="10" width="2" height="2" fill="var(--info)" />
+          <rect x="2" y="12" width="3" height="2" fill="var(--primary-deep)" />
+          <rect x="7" y="12" width="3" height="2" fill="var(--primary-deep)" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function PixelBugSprite() {
+  return (
+    <svg width="16" height="12" viewBox="0 0 8 6" shapeRendering="crispEdges" aria-hidden="true">
+      <rect x="2" y="0" width="1" height="1" fill="var(--primary)" />
+      <rect x="5" y="0" width="1" height="1" fill="var(--primary)" />
+      <rect x="1" y="1" width="6" height="3" fill="var(--primary-deep)" />
+      <rect x="2" y="1" width="4" height="2" fill="var(--primary)" />
+      <rect x="2" y="2" width="1" height="1" fill="var(--ink)" />
+      <rect x="5" y="2" width="1" height="1" fill="var(--ink)" />
+      <rect x="0" y="4" width="1" height="1" fill="var(--ink)" />
+      <rect x="2" y="4" width="1" height="2" fill="var(--ink)" />
+      <rect x="5" y="4" width="1" height="2" fill="var(--ink)" />
+      <rect x="7" y="4" width="1" height="1" fill="var(--ink)" />
+    </svg>
+  );
+}
+
+function GoalFlagSprite({ cleared }: { cleared: boolean }) {
+  return (
+    <svg width="26" height="38" viewBox="0 0 13 19" shapeRendering="crispEdges" aria-hidden="true">
+      <rect x="1" y="0" width="2" height="2" fill={cleared ? "var(--primary)" : "var(--info)"} />
+      <rect x="2" y="2" width="1" height="15" fill="var(--ink-soft)" />
+      <rect x="0" y="17" width="5" height="2" fill="var(--border)" />
+      <rect x="1" y="16" width="3" height="1" fill="var(--muted)" />
+      <g className="jumper-flag__pennant" transform={cleared ? "translate(0, 0)" : "translate(0, 7)"}>
+        <rect x="3" y="2" width="8" height="5" fill={cleared ? "var(--primary)" : "var(--info)"} />
+        <rect x="11" y="3" width="2" height="3" fill={cleared ? "var(--primary)" : "var(--info)"} />
+        <rect x="5" y="4" width="4" height="1" fill="var(--ink)" />
+      </g>
+    </svg>
+  );
+}
+
+function PixelCastleSprite({ open }: { open: boolean }) {
+  return (
+    <svg width="34" height="36" viewBox="0 0 16 17" shapeRendering="crispEdges" aria-hidden="true">
+      <rect x="0" y="3" width="2" height="2" fill="var(--ink-soft)" />
+      <rect x="3" y="3" width="2" height="2" fill="var(--ink-soft)" />
+      <rect x="11" y="3" width="2" height="2" fill="var(--ink-soft)" />
+      <rect x="14" y="3" width="2" height="2" fill="var(--ink-soft)" />
+      <rect x="5" y="0" width="2" height="2" fill="var(--primary)" />
+      <rect x="9" y="0" width="2" height="2" fill="var(--primary)" />
+      <rect x="4" y="2" width="8" height="4" fill="var(--ink-soft)" />
+      <rect x="5" y="3" width="6" height="2" fill="var(--element)" />
+      <rect x="7" y="3" width="2" height="2" fill={open ? "var(--primary)" : "var(--info)"} />
+      <rect x="0" y="5" width="16" height="12" fill="var(--element)" />
+      <rect x="0" y="5" width="16" height="1" fill="var(--ink-soft)" />
+      <rect x="0" y="5" width="1" height="12" fill="var(--ink-soft)" />
+      <rect x="15" y="5" width="1" height="12" fill="var(--ink-soft)" />
+      <rect x="0" y="16" width="16" height="1" fill="var(--ink-soft)" />
+      <rect x="2" y="8" width="2" height="2" fill={open ? "var(--primary)" : "var(--info)"} />
+      <rect x="12" y="8" width="2" height="2" fill={open ? "var(--primary)" : "var(--info)"} />
+      <rect x="6" y="10" width="4" height="1" fill={open ? "var(--primary)" : "var(--muted)"} />
+      <rect x="5" y="11" width="6" height="6" fill={open ? "var(--primary)" : "var(--muted)"} />
+      <rect x="6" y="12" width="4" height="5" fill={open ? "var(--ink)" : "var(--bg)"} />
+      {open && <rect x="7" y="13" width="2" height="3" fill="var(--primary)" />}
+    </svg>
+  );
+}
+
+export function ScrollJumper({ ready = true }: { ready?: boolean }) {
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+  const [mode, setMode] = useState<GameMode>(() => (wasDismissed() ? "off" : "waiting"));
+  const [inviteLanded, setInviteLanded] = useState(false);
+
+  const [pose, setPose] = useState<Pose>("stand");
+  const [walkFrame, setWalkFrame] = useState(false);
+  const [facing, setFacing] = useState<1 | -1>(1);
+  const [visible, setVisible] = useState(false);
+  const [fastJump, setFastJump] = useState(false);
+  const [dusts, setDusts] = useState<DustPuff[]>([]);
+  const [pops, setPops] = useState<PopBadge[]>([]);
+  const [confettiBurst, setConfettiBurst] = useState<number | null>(null);
+
+  const [score, setScore] = useState(0);
+  const [coinsCollected, setCoinsCollected] = useState(0);
+  const [totalCoins, setTotalCoins] = useState(0);
+  const [bugsFixed, setBugsFixed] = useState(0);
+  const [stageCleared, setStageCleared] = useState(false);
+  const [clearTimeMs, setClearTimeMs] = useState<number | null>(null);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [coinIds, setCoinIds] = useState<string[]>([]);
+  const [bugIds, setBugIds] = useState<string[]>([]);
+  const [hasFooter, setHasFooter] = useState(false);
+
+  const elRef = useRef<HTMLDivElement | null>(null);
+  const coinNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const bugNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const flagNodeRef = useRef<HTMLDivElement | null>(null);
+  const castleNodeRef = useRef<HTMLDivElement | null>(null);
+
+  const targetCardRef = useRef<Element | null>(null);
+  const visibleRef = useRef(false);
+  const manualMovedRef = useRef(false);
+  const launchFromTopRef = useRef(false);
+  const programmaticScrollUntilRef = useRef(0);
+  const posRef = useRef<Point>({ x: 0, y: 0 });
+  const fxIdRef = useRef(0);
+  const lastSoundRef = useRef(0);
+  const runStartRef = useRef<number | null>(null);
+
+  const coinsRef = useRef<CoinEntity[]>([]);
+  const bugsRef = useRef<BugEntity[]>([]);
+  const collectedSetRef = useRef<Set<string>>(new Set());
+  const squishedSetRef = useRef<Set<string>>(new Set());
+  const stageClearedRef = useRef(false);
+  const enteredCastleRef = useRef(false);
+
+  const jumpRef = useRef<{
+    active: boolean;
+    startTime: number;
+    duration: number;
+    from: Point;
+    to: Point;
+    arc: number;
+    dropIn?: boolean;
+  }>({
+    active: false,
+    startTime: 0,
+    duration: JUMP_DURATION_MS,
+    from: { x: 0, y: 0 },
+    to: { x: 0, y: 0 },
+    arc: 64,
+  });
+
+  const keysRef = useRef<{ left: boolean; right: boolean }>({ left: false, right: false });
+  const manualRef = useRef<{
+    active: boolean;
+    grounded: boolean;
+    vy: number;
+    lastTime: number;
+    walkTick: number;
+  }>({
+    active: false,
+    grounded: true,
+    vy: 0,
+    lastTime: 0,
+    walkTick: 0,
+  });
+
+  const rafRef = useRef<number | null>(null);
+  const bugRafRef = useRef<number | null>(null);
+  const landTimerRef = useRef<number | null>(null);
+  const idleTimerRef = useRef<number | null>(null);
+  const triggerCelebrateRef = useRef<() => void>(() => {});
+  const triggerJumpRef = useRef<() => void>(() => {});
+  const setMoveKeyRef = useRef<(dir: "left" | "right", down: boolean) => void>(() => {});
+  const resetGameRef = useRef<(scrollToTop?: boolean) => void>(() => {});
+  const focusContactRef = useRef<() => void>(() => {});
+
+  const startPlaying = useCallback(() => {
+    setInviteLanded(false);
+    setMode("playing");
+  }, []);
+
+  const dismissInvite = useCallback((persist = false) => {
+    if (persist) markDismissed();
+    setInviteLanded(false);
+    setVisible(false);
+    visibleRef.current = false;
+    setMode("off");
+  }, []);
+
+  const exitPlaying = useCallback(() => {
+    keysRef.current.left = false;
+    keysRef.current.right = false;
+    manualRef.current.active = false;
+    manualRef.current.grounded = true;
+    jumpRef.current.active = false;
+    setVisible(false);
+    visibleRef.current = false;
+    setConfettiBurst(null);
+    setMode("off");
+  }, []);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = () => setReducedMotion(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // Listen for footer "play mini-game" launcher anytime
+  useEffect(() => {
+    const onLaunch = () => {
+      launchFromTopRef.current = true;
+      targetCardRef.current = null;
+      manualMovedRef.current = false;
+      collectedSetRef.current.clear();
+      squishedSetRef.current.clear();
+      stageClearedRef.current = false;
+      enteredCastleRef.current = false;
+      setCoinsCollected(0);
+      setBugsFixed(0);
+      setScore(0);
+      setStageCleared(false);
+      setClearTimeMs(null);
+      setSummaryOpen(false);
+      setConfettiBurst(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      startPlaying();
+    };
+    window.addEventListener("portfolio:play-game", onLaunch);
+    return () => window.removeEventListener("portfolio:play-game", onLaunch);
+  }, [startPlaying]);
+
+  // Schedule the 1.5s drop-in invitation once the boot loader finishes
+  useEffect(() => {
+    if (reducedMotion || !ready || mode !== "waiting") return;
+    const timer = window.setTimeout(() => {
+      const target = pickTargetCard() ?? document.querySelector(".currently-card");
+      if (!target) {
+        setMode("off");
+        return;
+      }
+      targetCardRef.current = target;
+      setInviteLanded(false);
+      setMode("invite");
+    }, INVITE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [reducedMotion, ready, mode]);
+
+  // Drop-in animation + auto-hide behavior during "invite" mode
+  useEffect(() => {
+    if (reducedMotion || mode !== "invite") return;
+
+    const resolveLiveCard = (): Element | null => {
+      const cur = targetCardRef.current;
+      if (cur && cur.isConnected && isCardVisible(getClippedRect(cur))) return cur;
+      const fallback = pickTargetCard() ?? document.querySelector(".currently-card");
+      if (fallback) targetCardRef.current = fallback;
+      return fallback;
+    };
+
+    let card = resolveLiveCard();
+    if (!card) {
+      setMode("off");
+      return;
+    }
+
+    const initialPerch = getCardPerch(card, true);
+    const startPoint: Point = { x: initialPerch.x, y: initialPerch.y - 120 };
+    const startScrollY = window.scrollY;
+    posRef.current = startPoint;
+    visibleRef.current = true;
+    setVisible(true);
+    setFacing(1);
+    setPose("jump");
+
+    const applyPos = (p: Point) => {
+      const node = elRef.current;
+      if (!node) return;
+      node.style.transform = `translate3d(${(p.x - window.scrollX).toFixed(1)}px, ${(p.y - window.scrollY).toFixed(1)}px, 0)`;
+    };
+    applyPos(startPoint);
+
+    const startTime = performance.now();
+    let raf = 0;
+
+    const frame = (now: number) => {
+      const liveCard = resolveLiveCard();
+      if (!liveCard) {
+        dismissInvite(false);
+        return;
+      }
+      card = liveCard;
+      const t = Math.min(1, (now - startTime) / DROP_DURATION_MS);
+      const eased = t * t;
+      const livePerch = getCardPerch(liveCard, true);
+      const y = startPoint.y + (livePerch.y - startPoint.y) * eased;
+      posRef.current = { x: livePerch.x, y };
+      applyPos(posRef.current);
+
+      if (t < 1) {
+        raf = requestAnimationFrame(frame);
+      } else {
+        setPose("land");
+        setInviteLanded(true);
+        const id = ++fxIdRef.current;
+        setDusts([{ id, x: livePerch.x - window.scrollX, y: livePerch.y - window.scrollY }]);
+        window.setTimeout(() => setDusts([]), 300);
+        liveCard.classList.remove("is-jumper-hit");
+        void (liveCard as HTMLElement).offsetWidth;
+        liveCard.classList.add("is-jumper-hit");
+        window.setTimeout(() => liveCard.classList.remove("is-jumper-hit"), 180);
+        window.setTimeout(() => setPose("stand"), LAND_SQUASH_MS);
+      }
+    };
+    raf = requestAnimationFrame(frame);
+
+    const onScrollDismiss = () => {
+      if (Math.abs(window.scrollY - startScrollY) > 180) {
+        dismissInvite(false);
+        return;
+      }
+      const liveCard = resolveLiveCard();
+      if (liveCard) {
+        const livePerch = getCardPerch(liveCard, true);
+        posRef.current = livePerch;
+        applyPos(livePerch);
+      }
+    };
+    window.addEventListener("scroll", onScrollDismiss, { passive: true });
+    window.addEventListener("resize", onScrollDismiss, { passive: true });
+
+    const autoHideTimer = window.setTimeout(() => dismissInvite(false), INVITE_AUTO_HIDE_MS);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(autoHideTimer);
+      window.removeEventListener("scroll", onScrollDismiss);
+      window.removeEventListener("resize", onScrollDismiss);
+    };
+  }, [reducedMotion, mode, dismissInvite]);
+
+  // Full Game Mode loop — only active when mode === "playing"
+  useEffect(() => {
+    if (reducedMotion || mode !== "playing") return;
+
+    const playCue = (name: "tap" | "select" | "success" | "count" | "warning" | "open") => {
+      const now = performance.now();
+      if (now - lastSoundRef.current < SOUND_COOLDOWN_MS) return;
+      lastSoundRef.current = now;
+      try {
+        play(name);
+      } catch {
+        // Ignore if audio context is not unlocked yet.
+      }
+    };
+
+    const ensureRunStarted = () => {
+      if (runStartRef.current === null) {
+        runStartRef.current = performance.now();
+      }
+    };
+
+    const focusContactForm = () => {
+      const input = document.querySelector<HTMLElement>("#hire-from, #hire-message, #contact input, #contact textarea");
+      if (!input) return;
+      playCue("open");
+      programmaticScrollUntilRef.current = performance.now() + 450;
+      input.scrollIntoView({ behavior: "smooth", block: "center" });
+      window.setTimeout(() => {
+        input.focus({ preventScroll: true });
+      }, 220);
+    };
+    focusContactRef.current = focusContactForm;
+
+    const spawnPop = (docX: number, docY: number, text: string) => {
+      const id = ++fxIdRef.current;
+      const vx = docX - window.scrollX;
+      const vy = docY - window.scrollY;
+      setPops((prev) => [...prev.slice(-4), { id, x: vx, y: vy, text }]);
+      window.setTimeout(() => {
+        setPops((prev) => prev.filter((p) => p.id !== id));
+      }, 780);
+    };
+
+    const emitLandingFx = (docPoint: Point, card: Element | null) => {
+      const id = ++fxIdRef.current;
+      const vx = docPoint.x - window.scrollX;
+      const vy = docPoint.y - window.scrollY;
+      setDusts((prev) => [...prev.slice(-4), { id, x: vx, y: vy }]);
+      window.setTimeout(() => {
+        setDusts((prev) => prev.filter((d) => d.id !== id));
+      }, 300);
+
+      if (card && card.isConnected) {
+        card.classList.remove("is-jumper-hit");
+        void (card as HTMLElement).offsetWidth;
+        card.classList.add("is-jumper-hit");
+        window.setTimeout(() => card.classList.remove("is-jumper-hit"), 180);
+      }
+    };
+
+    const scheduleIdle = () => {
+      if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = window.setTimeout(() => {
+        if (!jumpRef.current.active && !keysRef.current.left && !keysRef.current.right && manualRef.current.grounded) {
+          setPose("idle");
+        }
+      }, IDLE_DELAY_MS);
+    };
+
+    const refreshEntities = () => {
+      const { coins, bugs } = buildCoinsAndBugs(collectedSetRef.current, squishedSetRef.current);
+      coinsRef.current = coins;
+      const prevMap = new Map(bugsRef.current.map((b) => [b.id, b]));
+      bugsRef.current = bugs.map((b) => prevMap.get(b.id) ?? b);
+      setCoinIds(coins.map((c) => c.id));
+      setBugIds(bugsRef.current.map((b) => b.id));
+      setTotalCoins(coins.length + collectedSetRef.current.size);
+      setHasFooter(!!document.querySelector(".site-footer"));
+    };
+
+    const syncEntitiesPositions = (dt: number, now: number) => {
+      for (const coin of coinsRef.current) {
+        const node = coinNodesRef.current.get(coin.id);
+        if (!node) continue;
+        if (!coin.el.isConnected || collectedSetRef.current.has(coin.id)) {
+          node.style.opacity = "0";
+          continue;
+        }
+        const cr = getClippedRect(coin.el);
+        if (!cr) {
+          node.style.opacity = "0";
+          continue;
+        }
+        const vx = cr.rawLeft + cr.rawWidth * coin.ratioX;
+        const vy = cr.top - coin.offsetY;
+        const insideClip = vx >= cr.left + 10 && vx <= cr.right - 10;
+        if (!insideClip || vx < 10 || vx > window.innerWidth - 10 || vy < 48 || vy > window.innerHeight - 10) {
+          node.style.opacity = "0";
+        } else {
+          node.style.opacity = "1";
+          node.style.transform = `translate3d(${vx.toFixed(1)}px, ${vy.toFixed(1)}px, 0)`;
+        }
+      }
+
+      for (const bug of bugsRef.current) {
+        const node = bugNodesRef.current.get(bug.id);
+        if (!node) continue;
+        if (!bug.el.isConnected || squishedSetRef.current.has(bug.id)) {
+          node.style.opacity = "0";
+          continue;
+        }
+        const cr = getClippedRect(bug.el);
+        if (!cr || cr.width < 44) {
+          node.style.opacity = "0";
+          continue;
+        }
+        const minOffset = cr.left - cr.rawLeft + 16;
+        const maxOffset = cr.right - cr.rawLeft - 16;
+
+        if (bug.squishingUntil > 0) {
+          if (now >= bug.squishingUntil) {
+            squishedSetRef.current.add(bug.id);
+            node.style.opacity = "0";
+            continue;
+          }
+          node.classList.add("is-squished");
+        } else {
+          node.classList.remove("is-squished");
+          if (dt > 0 && cr.bottom > 40 && cr.top < window.innerHeight) {
+            bug.offsetX += bug.dir * BUG_SPEED * dt;
+            if (bug.offsetX >= maxOffset) {
+              bug.offsetX = maxOffset;
+              bug.dir = -1;
+            } else if (bug.offsetX <= minOffset) {
+              bug.offsetX = minOffset;
+              bug.dir = 1;
+            }
+          }
+        }
+
+        const vx = cr.rawLeft + Math.min(Math.max(bug.offsetX, minOffset), maxOffset);
+        const vy = cr.top;
+        if (vx < 8 || vx > window.innerWidth - 8 || vy < 48 || vy > window.innerHeight - 8) {
+          node.style.opacity = "0";
+        } else {
+          node.style.opacity = "1";
+          node.style.transform = `translate3d(${vx.toFixed(1)}px, ${vy.toFixed(1)}px, 0) scaleX(${bug.dir})`;
+        }
+      }
+
+      const flagNode = flagNodeRef.current;
+      const castleNode = castleNodeRef.current;
+      const footer = document.querySelector(".site-footer");
+      if (footer) {
+        const rect = footer.getBoundingClientRect();
+        const rightAnchor = Math.min(rect.right - 28, window.innerWidth - 28);
+        const flagX = rightAnchor - 52;
+        const vy = rect.top;
+        const visibleY = vy >= 48 && vy <= window.innerHeight + 30;
+        if (flagNode) {
+          if (!visibleY) {
+            flagNode.style.opacity = "0";
+          } else {
+            flagNode.style.opacity = "1";
+            flagNode.style.transform = `translate3d(${flagX.toFixed(1)}px, ${vy.toFixed(1)}px, 0)`;
+          }
+        }
+        if (castleNode) {
+          if (!visibleY) {
+            castleNode.style.opacity = "0";
+          } else {
+            castleNode.style.opacity = "1";
+            castleNode.style.transform = `translate3d(${rightAnchor.toFixed(1)}px, ${vy.toFixed(1)}px, 0)`;
+          }
+        }
+      }
+    };
+
+    const applyTransform = (docX: number, docY: number) => {
+      const node = elRef.current;
+      if (!node) return;
+      const vx = docX - window.scrollX;
+      const vy = docY - window.scrollY;
+      node.style.transform = `translate3d(${vx.toFixed(1)}px, ${vy.toFixed(1)}px, 0)`;
+    };
+
+    const checkCollisions = (playerX: number, playerY: number, isDescending: boolean, now: number) => {
+      for (const coin of coinsRef.current) {
+        if (collectedSetRef.current.has(coin.id) || !coin.el.isConnected) continue;
+        const cr = getClippedRect(coin.el);
+        if (!cr) continue;
+        const vx = cr.rawLeft + cr.rawWidth * coin.ratioX;
+        if (vx < cr.left + 10 || vx > cr.right - 10) continue;
+        const cx = vx + window.scrollX;
+        const cy = cr.top - coin.offsetY + window.scrollY;
+        if (Math.abs(playerX - cx) < 20 && Math.abs((playerY - 14) - cy) < 22) {
+          collectedSetRef.current.add(coin.id);
+          ensureRunStarted();
+          setCoinsCollected(collectedSetRef.current.size);
+          setScore((s) => s + 100);
+          playCue("count");
+          spawnPop(cx, cy - 12, "प्र +100");
+          const node = coinNodesRef.current.get(coin.id);
+          if (node) node.style.opacity = "0";
+        }
+      }
+
+      for (const bug of bugsRef.current) {
+        if (squishedSetRef.current.has(bug.id) || bug.squishingUntil > 0 || !bug.el.isConnected) continue;
+        const cr = getClippedRect(bug.el);
+        if (!cr || cr.width < 44) continue;
+        const bx = cr.rawLeft + bug.offsetX + window.scrollX;
+        const by = cr.top + window.scrollY;
+        if (Math.abs(playerX - bx) < 17 && Math.abs(playerY - by) < 15) {
+          if (isDescending) {
+            bug.squishingUntil = now + 380;
+            ensureRunStarted();
+            setBugsFixed((b) => b + 1);
+            setScore((s) => s + 200);
+            playCue("success");
+            spawnPop(bx, by - 22, "BUG FIXED +200");
+            if (manualRef.current.active) {
+              manualRef.current.grounded = false;
+              manualRef.current.vy = STOMP_BOUNCE_VELOCITY;
+              setPose("jump");
+            }
+          } else if (manualRef.current.active && manualRef.current.grounded) {
+            manualRef.current.grounded = false;
+            manualRef.current.vy = -210;
+            posRef.current.x += playerX < bx ? -14 : 14;
+            setPose("jump");
+            playCue("warning");
+            spawnPop(bx, by - 22, "OOPS!");
+          }
+        }
+      }
+
+      const footer = document.querySelector(".site-footer");
+      if (footer) {
+        const rect = footer.getBoundingClientRect();
+        const rightAnchor = Math.min(rect.right - 28, window.innerWidth - 28) + window.scrollX;
+        const fx = rightAnchor - 52;
+        const fy = rect.top + window.scrollY;
+
+        if (!stageClearedRef.current && Math.abs(playerX - fx) < 28 && Math.abs(playerY - fy) < 34) {
+          stageClearedRef.current = true;
+          manualMovedRef.current = true;
+          ensureRunStarted();
+          const elapsed = runStartRef.current !== null ? now - runStartRef.current : 0;
+          setClearTimeMs(elapsed);
+          setStageCleared(true);
+          setSummaryOpen(true);
+          setScore((s) => s + 500);
+          setConfettiBurst((b) => (b ?? 0) + 1);
+          playCue("success");
+          spawnPop(fx - 12, fy - 46, "STAGE CLEAR +500");
+
+          const standX = fx - 14;
+          targetCardRef.current = footer;
+          keysRef.current.left = false;
+          keysRef.current.right = false;
+          manualRef.current.active = false;
+          manualRef.current.grounded = true;
+          manualRef.current.vy = 0;
+          setFacing(1);
+          setFastJump(false);
+          jumpRef.current = {
+            active: true,
+            startTime: now,
+            duration: CELEBRATE_DURATION_MS,
+            from: { x: standX, y: fy },
+            to: { x: standX, y: fy },
+            arc: 46,
+          };
+          setPose("jump");
+          posRef.current = { x: standX, y: fy };
+          applyTransform(standX, fy);
+        }
+
+        if (stageClearedRef.current) {
+          const distToCastle = Math.abs(playerX - rightAnchor);
+          if (distToCastle < 20 && Math.abs(playerY - fy) < 28) {
+            if (!enteredCastleRef.current) {
+              enteredCastleRef.current = true;
+              keysRef.current.left = false;
+              keysRef.current.right = false;
+              spawnPop(rightAnchor - 20, fy - 44, "SAY HI!");
+              focusContactForm();
+            }
+          } else if (distToCastle > 38) {
+            enteredCastleRef.current = false;
+          }
+        }
+      }
+    };
+
+    const tick = (now: number) => {
+      const manual = manualRef.current;
+      const jump = jumpRef.current;
+      const targetCard = targetCardRef.current;
+
+      if (manual.active) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - manual.lastTime) / 1000));
+        manual.lastTime = now;
+
+        const dir = (keysRef.current.right ? 1 : 0) - (keysRef.current.left ? 1 : 0);
+        if (dir !== 0) setFacing(dir > 0 ? 1 : -1);
+
+        let x = posRef.current.x + dir * WALK_SPEED * dt;
+        const frame = document.querySelector("#work, .section-frame");
+        const frameRect = frame?.getBoundingClientRect();
+        const minPageX = frameRect
+          ? Math.max(window.scrollX + 16, frameRect.left + window.scrollX + 12)
+          : window.scrollX + 16;
+        const maxPageX = frameRect
+          ? Math.min(window.scrollX + window.innerWidth - 16, frameRect.right + window.scrollX - 12)
+          : window.scrollX + window.innerWidth - 16;
+        x = Math.min(Math.max(x, minPageX), maxPageX);
+
+        let y = posRef.current.y;
+
+        if (manual.grounded) {
+          const cr = targetCard && targetCard.isConnected ? getClippedRect(targetCard) : null;
+          if (targetCard && cr) {
+            const cardLeft = cr.left + window.scrollX;
+            const cardRight = cr.right + window.scrollX;
+            const isFooter = targetCard.classList.contains("site-footer");
+            y = cr.top + window.scrollY;
+
+            if (isFooter) {
+              x = Math.min(Math.max(x, cardLeft + 14), cardRight - 14);
+            }
+
+            if (!isFooter && (x < cardLeft - 6 || x > cardRight + 6)) {
+              manual.grounded = false;
+              manual.vy = 0;
+              setPose("jump");
+            } else if (dir !== 0) {
+              manual.walkTick += dt;
+              if (manual.walkTick >= 0.1) {
+                manual.walkTick = 0;
+                setWalkFrame((f) => !f);
+              }
+              setPose("walk");
+            } else {
+              setPose((p) => (p === "walk" ? "stand" : p));
+            }
+          } else {
+            manual.grounded = false;
+            manual.vy = 0;
+          }
+        } else {
+          const prevY = y;
+          manual.vy += GRAVITY * dt;
+          y += manual.vy * dt;
+
+          const vyScreen = y - window.scrollY;
+          if (vyScreen < 84 && window.scrollY > 0) {
+            programmaticScrollUntilRef.current = now + 150;
+            window.scrollBy(0, vyScreen - 84);
+          } else if (vyScreen > window.innerHeight - 60) {
+            programmaticScrollUntilRef.current = now + 150;
+            window.scrollBy(0, vyScreen - (window.innerHeight - 60));
+          }
+
+          if (manual.vy > 0) {
+            const platforms = getPlatforms();
+            let landed: Platform | null = null;
+            for (const p of platforms) {
+              if (x >= p.left - 6 && x <= p.right + 6 && prevY <= p.top + 8 && y >= p.top) {
+                if (!landed || p.top < landed.top) landed = p;
+              }
+            }
+            if (landed) {
+              y = landed.top;
+              manual.grounded = true;
+              manual.vy = 0;
+              manualMovedRef.current = true;
+              targetCardRef.current = landed.el;
+              setFastJump(false);
+              setPose("land");
+              playCue("tap");
+              emitLandingFx({ x, y }, landed.el);
+              if (landTimerRef.current !== null) window.clearTimeout(landTimerRef.current);
+              landTimerRef.current = window.setTimeout(() => {
+                setPose(keysRef.current.left || keysRef.current.right ? "walk" : "stand");
+                scheduleIdle();
+              }, LAND_SQUASH_MS);
+            }
+          }
+
+          const footer = document.querySelector(".site-footer");
+          if (!manual.grounded && footer) {
+            const fRect = footer.getBoundingClientRect();
+            const footerTop = fRect.top + window.scrollY;
+            if (y >= footerTop) {
+              y = footerTop;
+              x = Math.min(Math.max(x, fRect.left + window.scrollX + 14), fRect.right + window.scrollX - 14);
+              manual.grounded = true;
+              manual.vy = 0;
+              manualMovedRef.current = true;
+              targetCardRef.current = footer;
+              setFastJump(false);
+              setPose("land");
+              playCue("tap");
+              emitLandingFx({ x, y }, footer);
+              if (landTimerRef.current !== null) window.clearTimeout(landTimerRef.current);
+              landTimerRef.current = window.setTimeout(() => {
+                setPose("stand");
+                scheduleIdle();
+              }, LAND_SQUASH_MS);
+            }
+          }
+        }
+
+        posRef.current = { x, y };
+        applyTransform(x, y);
+        checkCollisions(x, y, !manual.grounded && manual.vy > 0, now);
+
+        if (!manual.grounded || dir !== 0) {
+          rafRef.current = requestAnimationFrame(tick);
+          return;
+        }
+        manual.active = false;
+        rafRef.current = null;
+        scheduleIdle();
+        return;
+      }
+
+      if (jump.active) {
+        if (targetCard && targetCard.isConnected && jump.from.x !== jump.to.x) {
+          jump.to = getCardPerch(targetCard);
+        }
+        const elapsed = now - jump.startTime;
+        const t = Math.min(1, elapsed / jump.duration);
+        const eased = 1 - Math.pow(1 - t, 2);
+        const x = jump.from.x + (jump.to.x - jump.from.x) * eased;
+        const linearY = jump.from.y + (jump.to.y - jump.from.y) * t;
+        const arcOffset = jump.arc * 4 * t * (1 - t);
+        const y = linearY - arcOffset;
+
+        posRef.current = { x, y };
+        applyTransform(x, y);
+        checkCollisions(x, y, t > 0.45, now);
+
+        if (t >= 1) {
+          jump.active = false;
+          setFastJump(false);
+          posRef.current = jump.to;
+          applyTransform(jump.to.x, jump.to.y);
+          setPose("land");
+          playCue("tap");
+          emitLandingFx(jump.to, targetCard);
+          if (landTimerRef.current !== null) window.clearTimeout(landTimerRef.current);
+          landTimerRef.current = window.setTimeout(() => {
+            setPose("stand");
+            scheduleIdle();
+          }, LAND_SQUASH_MS);
+        } else {
+          rafRef.current = requestAnimationFrame(tick);
+          return;
+        }
+      } else if (targetCard && targetCard.isConnected) {
+        const cr = getClippedRect(targetCard);
+        if (cr) {
+          const cardLeft = cr.left + window.scrollX;
+          const cardRight = cr.right + window.scrollX;
+          const perchedX =
+            posRef.current.x >= cardLeft && posRef.current.x <= cardRight
+              ? posRef.current.x
+              : getCardPerch(targetCard).x;
+          const perchedY = cr.top + window.scrollY;
+          posRef.current = { x: perchedX, y: perchedY };
+          applyTransform(perchedX, perchedY);
+        }
+      }
+
+      rafRef.current = null;
+    };
+
+    const ensureLoop = () => {
+      if (rafRef.current === null) {
+        rafRef.current = requestAnimationFrame(tick);
+      }
+    };
+
+    let lastBugTime = performance.now();
+    const bugLoop = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastBugTime) / 1000));
+      lastBugTime = now;
+      syncEntitiesPositions(dt, now);
+      if (
+        manualRef.current.active &&
+        manualRef.current.grounded &&
+        !keysRef.current.left &&
+        !keysRef.current.right
+      ) {
+        checkCollisions(posRef.current.x, posRef.current.y, false, now);
+      }
+      bugRafRef.current = requestAnimationFrame(bugLoop);
+    };
+    bugRafRef.current = requestAnimationFrame(bugLoop);
+
+    const startJumpTo = (next: Element, to: Point) => {
+      manualRef.current.active = false;
+      manualRef.current.grounded = true;
+      const from = { ...posRef.current };
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const dist = Math.hypot(dx, dy);
+      if (Math.abs(dx) > 4) setFacing(dx >= 0 ? 1 : -1);
+      setFastJump(dist > 160);
+      jumpRef.current = {
+        active: true,
+        startTime: performance.now(),
+        duration: JUMP_DURATION_MS,
+        from,
+        to,
+        arc: Math.max(44, Math.min(125, Math.abs(dy) * 0.32 + Math.abs(dx) * 0.12 + 32)),
+      };
+      if (landTimerRef.current !== null) {
+        window.clearTimeout(landTimerRef.current);
+        landTimerRef.current = null;
+      }
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current);
+        idleTimerRef.current = null;
+      }
+      targetCardRef.current = next;
+      setPose("jump");
+      playCue("select");
+      ensureLoop();
+    };
+
+    const syncTarget = (animate: boolean) => {
+      if (manualRef.current.active && !manualRef.current.grounded) return;
+      const next = pickTargetCard();
+      if (!next) {
+        visibleRef.current = false;
+        setVisible(false);
+        return;
+      }
+      visibleRef.current = true;
+      setVisible(true);
+
+      if (next !== targetCardRef.current) {
+        const prev = targetCardRef.current;
+        const to = getCardPerch(next);
+
+        if (animate && prev) {
+          startJumpTo(next, to);
+          return;
+        }
+        targetCardRef.current = next;
+        posRef.current = to;
+        applyTransform(to.x, to.y);
+        scheduleIdle();
+      }
+      ensureLoop();
+    };
+
+    const triggerManualJump = () => {
+      if (!visibleRef.current) return;
+      ensureRunStarted();
+      manualMovedRef.current = true;
+      jumpRef.current.active = false;
+      const manual = manualRef.current;
+      if (!manual.grounded) return;
+      manual.active = true;
+      manual.grounded = false;
+      manual.vy = JUMP_VELOCITY;
+      manual.lastTime = performance.now();
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current);
+        idleTimerRef.current = null;
+      }
+      setPose("jump");
+      playCue("select");
+      ensureLoop();
+    };
+    triggerJumpRef.current = triggerManualJump;
+
+    const setMoveKey = (dir: "left" | "right", down: boolean) => {
+      if (down) {
+        ensureRunStarted();
+        manualMovedRef.current = true;
+      }
+      keysRef.current[dir] = down;
+      if (down) {
+        jumpRef.current.active = false;
+        if (!manualRef.current.active) {
+          manualRef.current.active = true;
+          manualRef.current.lastTime = performance.now();
+        }
+        if (idleTimerRef.current !== null) {
+          window.clearTimeout(idleTimerRef.current);
+          idleTimerRef.current = null;
+        }
+        ensureLoop();
+      }
+    };
+    setMoveKeyRef.current = setMoveKey;
+
+    const triggerCelebrate = () => {
+      ensureRunStarted();
+      const card = targetCardRef.current;
+      if (!card || !card.isConnected) return;
+      const perch = { x: posRef.current.x, y: card.getBoundingClientRect().top + window.scrollY };
+      const text = fxIdRef.current % 2 === 0 ? "प्र" : "+1";
+      spawnPop(perch.x, perch.y - 34, text);
+
+      manualRef.current.active = false;
+      manualRef.current.grounded = true;
+      setFastJump(false);
+      jumpRef.current = {
+        active: true,
+        startTime: performance.now(),
+        duration: CELEBRATE_DURATION_MS,
+        from: perch,
+        to: perch,
+        arc: 54,
+      };
+      setPose("jump");
+      playCue("success");
+      ensureLoop();
+    };
+    triggerCelebrateRef.current = triggerCelebrate;
+
+    const resetGame = (scrollToTop = false) => {
+      collectedSetRef.current.clear();
+      squishedSetRef.current.clear();
+      stageClearedRef.current = false;
+      enteredCastleRef.current = false;
+      manualMovedRef.current = false;
+      runStartRef.current = scrollToTop ? performance.now() : null;
+      setCoinsCollected(0);
+      setBugsFixed(0);
+      setScore(0);
+      setStageCleared(false);
+      setClearTimeMs(null);
+      setSummaryOpen(false);
+      setConfettiBurst(null);
+      refreshEntities();
+      playCue("select");
+      if (scrollToTop) {
+        manualRef.current.active = false;
+        manualRef.current.grounded = true;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    };
+    resetGameRef.current = resetGame;
+
+    const onScroll = (e: Event) => {
+      const now = performance.now();
+      syncEntitiesPositions(0, now);
+      if (manualRef.current.active) return;
+      if (now < programmaticScrollUntilRef.current) {
+        if (targetCardRef.current && targetCardRef.current.isConnected) {
+          const perch = getCardPerch(targetCardRef.current, !manualMovedRef.current);
+          posRef.current = perch;
+          applyTransform(perch.x, perch.y);
+        }
+        return;
+      }
+
+      const isStripScroll =
+        e.target instanceof Element && e.target.matches(".collections-strip, .gallery-strip");
+      if (isStripScroll && targetCardRef.current && targetCardRef.current.isConnected) {
+        const cr = getClippedRect(targetCardRef.current);
+        if (cr) {
+          const clampedX = Math.min(
+            Math.max(posRef.current.x, cr.left + window.scrollX + 16),
+            cr.right + window.scrollX - 16
+          );
+          posRef.current = { x: clampedX, y: cr.top + window.scrollY };
+          applyTransform(posRef.current.x, posRef.current.y);
+          return;
+        }
+      }
+
+      if (manualMovedRef.current && targetCardRef.current && targetCardRef.current.isConnected) {
+        const cr = getClippedRect(targetCardRef.current);
+        if (cr && cr.top >= 48 && cr.top <= window.innerHeight - 28) {
+          posRef.current = { x: posRef.current.x, y: cr.top + window.scrollY };
+          applyTransform(posRef.current.x, posRef.current.y);
+          return;
+        }
+        manualMovedRef.current = false;
+      }
+
+      syncTarget(true);
+    };
+
+    const onResize = () => {
+      syncEntitiesPositions(0, performance.now());
+      syncTarget(false);
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isKeyboardBlocked(e.target)) return;
+
+      if (e.key === "Escape") {
+        exitPlaying();
+        return;
+      }
+
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        setMoveKey(e.key === "ArrowLeft" ? "left" : "right", true);
+        return;
+      }
+
+      if (e.key === "ArrowUp" || e.key === " ") {
+        e.preventDefault();
+        triggerManualJump();
+        return;
+      }
+
+      if (e.key === "j" || e.key === "J") {
+        triggerCelebrate();
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") setMoveKey("left", false);
+      if (e.key === "ArrowRight") setMoveKey("right", false);
+    };
+
+    // Enter Game Mode cleanly on the top card (when launched from footer) or currently visible card
+    runStartRef.current = performance.now();
+    const fromTop = launchFromTopRef.current;
+    launchFromTopRef.current = false;
+    if (fromTop) {
+      programmaticScrollUntilRef.current = performance.now() + 900;
+    }
+
+    const initId = requestAnimationFrame(() => {
+      refreshEntities();
+      const card = fromTop
+        ? document.querySelector(".currently-card") ?? document.querySelector(CARD_SELECTOR)
+        : targetCardRef.current && targetCardRef.current.isConnected && isCardVisible(getClippedRect(targetCardRef.current))
+          ? targetCardRef.current
+          : pickTargetCard();
+      if (card) {
+        targetCardRef.current = card;
+        const perch = getCardPerch(card, true);
+        posRef.current = perch;
+        visibleRef.current = true;
+        setVisible(true);
+        applyTransform(perch.x, perch.y);
+        if (!fromTop) {
+          triggerCelebrate();
+        }
+      } else {
+        syncTarget(false);
+      }
+      syncEntitiesPositions(0, performance.now());
+    });
+
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+
+    const observer = new MutationObserver(() => {
+      refreshEntities();
+      if (!manualMovedRef.current || !targetCardRef.current?.isConnected) {
+        syncTarget(false);
+      }
+      syncEntitiesPositions(0, performance.now());
+    });
+    const main = document.getElementById("main-content");
+    if (main) observer.observe(main, { childList: true, subtree: true });
+
+    return () => {
+      cancelAnimationFrame(initId);
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (bugRafRef.current !== null) cancelAnimationFrame(bugRafRef.current);
+      if (landTimerRef.current !== null) window.clearTimeout(landTimerRef.current);
+      if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      observer.disconnect();
+    };
+  }, [reducedMotion, mode, exitPlaying]);
+
+  if (reducedMotion || mode === "waiting" || mode === "off") return null;
+
+  const isInvite = mode === "invite";
+  const isPlaying = mode === "playing";
+
+  return (
+    <>
+      {isPlaying && confettiBurst !== null && (
+        <FullscreenConfetti burstId={confettiBurst} onDone={() => setConfettiBurst(null)} />
+      )}
+
+      {/* Collectible प्र tokens (Game Mode only) */}
+      {isPlaying &&
+        coinIds.map((id) => (
+          <div
+            key={id}
+            ref={(node) => {
+              if (node) coinNodesRef.current.set(id, node);
+              else coinNodesRef.current.delete(id);
+            }}
+            className="jumper-coin"
+            aria-hidden="true"
+          >
+            <span className="jumper-coin__disc">प्र</span>
+          </div>
+        ))}
+
+      {/* Patrolling Bug enemies (Game Mode only) */}
+      {isPlaying &&
+        bugIds.map((id) => (
+          <div
+            key={id}
+            ref={(node) => {
+              if (node) bugNodesRef.current.set(id, node);
+              else bugNodesRef.current.delete(id);
+            }}
+            className="jumper-bug"
+            aria-hidden="true"
+          >
+            <PixelBugSprite />
+          </div>
+        ))}
+
+      {/* Footer Goal Flag & Contact Castle (Game Mode only) */}
+      {isPlaying && hasFooter && (
+        <>
+          <div
+            ref={flagNodeRef}
+            className={`jumper-flag${stageCleared ? " is-cleared" : ""}`}
+            aria-hidden="true"
+          >
+            <GoalFlagSprite cleared={stageCleared} />
+          </div>
+          <div
+            ref={castleNodeRef}
+            className={`jumper-castle${stageCleared ? " is-open" : ""}`}
+            aria-hidden="true"
+          >
+            <button
+              type="button"
+              tabIndex={-1}
+              className="jumper-castle__btn"
+              onClick={() => focusContactRef.current()}
+              title={stageCleared ? "Enter castle — say hi!" : "Reach the goal flag first"}
+            >
+              <PixelCastleSprite open={stageCleared} />
+              {stageCleared && <span className="jumper-castle__tag">SAY HI</span>}
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* Mario-style character + optional drop-in invitation speech bubble */}
+      <div
+        ref={elRef}
+        className={`scroll-jumper${visible ? " is-visible" : ""} is-${pose}${fastJump ? " is-fast" : ""}`}
+        aria-hidden={isPlaying ? "true" : undefined}
+      >
+        {isInvite && inviteLanded && (
+          <div className="jumper-invite" role="region" aria-label="Mini-game invitation">
+            <span className="jumper-invite__text">Wanna play?</span>
+            <button
+              type="button"
+              className="jumper-invite__play"
+              data-cuelume-tap
+              onClick={startPlaying}
+            >
+              Play
+            </button>
+            <button
+              type="button"
+              className="jumper-invite__close"
+              aria-label="Dismiss mini-game invitation"
+              data-cuelume-tap
+              onClick={() => dismissInvite(true)}
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {fastJump && (
+          <div className="scroll-jumper__trail" style={{ transform: `scaleX(${facing})` }}>
+            <PixelSprite pose="jump" walkFrame={false} />
+          </div>
+        )}
+        <button
+          type="button"
+          tabIndex={-1}
+          className="scroll-jumper__body"
+          style={{ transform: `scaleX(${facing})` }}
+          onClick={() => (isInvite ? startPlaying() : triggerCelebrateRef.current())}
+          title={isInvite ? "Play mini-game" : "Move: ← → · Jump: ↑ / Space / J"}
+        >
+          <PixelSprite pose={pose} walkFrame={walkFrame} />
+        </button>
+        <span className="scroll-jumper__shadow" />
+      </div>
+
+      {/* Landing dust */}
+      {dusts.map((d) => (
+        <div
+          key={d.id}
+          className="scroll-jumper__dust"
+          style={{ left: d.x, top: d.y }}
+          aria-hidden="true"
+        >
+          <span />
+          <span />
+          <span />
+        </div>
+      ))}
+
+      {/* Floating score & status badges */}
+      {isPlaying &&
+        pops.map((p) => (
+          <span
+            key={p.id}
+            className="scroll-jumper__pop"
+            style={{ left: p.x, top: p.y }}
+            aria-hidden="true"
+          >
+            {p.text}
+          </span>
+        ))}
+
+      {/* Subtle Play HUD, Speedrun Summary & Mobile D-Pad */}
+      {isPlaying && (
+        <div className="jumper-hud-wrap">
+          {stageCleared && summaryOpen && (
+            <section className="jumper-summary" aria-label="Stage clear summary">
+              <div className="jumper-summary__head">
+                <span className="jumper-summary__badge">STAGE CLEAR</span>
+                {clearTimeMs !== null && (
+                  <span className="jumper-summary__time">{formatRunTime(clearTimeMs)}</span>
+                )}
+              </div>
+              <p className="jumper-summary__stats">
+                {coinsCollected}/{totalCoins} tokens · {bugsFixed} bugs fixed · {score} pts
+              </p>
+              <p className="jumper-summary__hint">
+                Walk into the castle door or click below to say hi.
+              </p>
+              <div className="jumper-summary__actions">
+                <button
+                  type="button"
+                  className="jumper-summary__btn jumper-summary__btn--primary"
+                  onClick={() => focusContactRef.current()}
+                >
+                  Say hi →
+                </button>
+                <button
+                  type="button"
+                  className="jumper-summary__btn"
+                  onClick={() => resetGameRef.current(true)}
+                >
+                  Play again ↺
+                </button>
+              </div>
+            </section>
+          )}
+
+          <aside className="jumper-hud" aria-label="Mini-game controls and score">
+            <div className="jumper-hud__stats">
+              <span className="jumper-hud__stat" title="Tokens collected">
+                <span className="jumper-hud__coin" aria-hidden="true">प्र</span>
+                {coinsCollected}/{totalCoins}
+              </span>
+              <span className="jumper-hud__stat" title="Bugs fixed">
+                <span className="jumper-hud__dot" aria-hidden="true">●</span>
+                {bugsFixed}
+              </span>
+              <span className="jumper-hud__score">{String(score).padStart(4, "0")}</span>
+              {stageCleared && (
+                <button
+                  type="button"
+                  className="jumper-hud__clear"
+                  onClick={() => setSummaryOpen((o) => !o)}
+                  title="Toggle clear summary"
+                >
+                  CLEAR
+                </button>
+              )}
+            </div>
+
+            <div className="jumper-hud__keys" aria-hidden="true">
+              <kbd>←</kbd>
+              <kbd>→</kbd>
+              <kbd>↑</kbd>
+            </div>
+
+            <div className="jumper-dpad" role="group" aria-label="Touch movement controls">
+              <button
+                type="button"
+                className="jumper-dpad__btn"
+                aria-label="Move left"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setMoveKeyRef.current("left", true);
+                }}
+                onPointerUp={() => setMoveKeyRef.current("left", false)}
+                onPointerCancel={() => setMoveKeyRef.current("left", false)}
+                onPointerLeave={() => setMoveKeyRef.current("left", false)}
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                className="jumper-dpad__btn"
+                aria-label="Move right"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setMoveKeyRef.current("right", true);
+                }}
+                onPointerUp={() => setMoveKeyRef.current("right", false)}
+                onPointerCancel={() => setMoveKeyRef.current("right", false)}
+                onPointerLeave={() => setMoveKeyRef.current("right", false)}
+              >
+                →
+              </button>
+              <button
+                type="button"
+                className="jumper-dpad__btn jumper-dpad__btn--jump"
+                aria-label="Jump"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  triggerJumpRef.current();
+                }}
+              >
+                ↑
+              </button>
+            </div>
+
+            <div className="jumper-hud__actions">
+              <button
+                type="button"
+                className="jumper-hud__icon"
+                onClick={() => resetGameRef.current(true)}
+                aria-label="Play again"
+                title="Play again"
+              >
+                ↺
+              </button>
+              <button
+                type="button"
+                className="jumper-hud__icon"
+                onClick={exitPlaying}
+                aria-label="Exit game mode"
+                title="Exit game mode (Esc)"
+              >
+                ✕
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}
