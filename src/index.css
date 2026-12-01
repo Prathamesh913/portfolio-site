@@ -3204,6 +3204,7 @@ body.is-game-playing.is-game-cleared #contact .hire * {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
+    flex-direction: row-reverse;
     gap: 0.75rem;
     width: 100%;
     order: 3;
