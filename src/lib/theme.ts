@@ -43,6 +43,15 @@ export function applyTheme(theme: Theme): void {
   } catch {
     // Private mode — theme still applies for this session.
   }
+  // Keep the OS chrome (status bar / toolbar) matched to the page
+  // background — the accent orange must never paint the browser UI.
+  try {
+    document
+      .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+      ?.setAttribute("content", theme === "light" ? "#f8f8f8" : "#000000");
+  } catch {
+    // Non-critical chrome hint; the page theme still applies.
+  }
   // Announce the change WITH the applied theme. Reading it back from the DOM
   // here would be a race: with View Transitions, `swap` runs asynchronously
   // after the browser captures the old state, so dataset.theme is still the

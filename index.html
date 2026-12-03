@@ -20,7 +20,7 @@
     <meta name="twitter:description" content="Design interfaces for operational software and build small tools." />
     <meta name="twitter:image" content="https://prathameshdesigns.vercel.app/og-image.png" />
     <meta name="twitter:image:alt" content="Prathamesh — design interfaces for operational software and build small tools." />
-    <meta name="theme-color" content="#EC5B2B" />
+    <meta name="theme-color" id="theme-color" content="#000000" />
     <link rel="canonical" href="https://prathameshdesigns.vercel.app/" />
     <meta name="color-scheme" content="dark light" />
     <script>
@@ -31,6 +31,10 @@
         }
         document.documentElement.dataset.theme = t;
         document.documentElement.style.colorScheme = t;
+        // Keep the OS chrome (status bar / toolbar) the same as the page
+        // background — never the brand accent.
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.content = t === "light" ? "#f8f8f8" : "#000000";
       } catch (e) {}
     </script>
     <!-- Gradient sphere favicon matching the site's orange-to-blue palette. -->
