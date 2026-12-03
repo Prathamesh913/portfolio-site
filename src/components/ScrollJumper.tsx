@@ -637,6 +637,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     to: Point;
     arc: number;
     dropIn?: boolean;
+    /** Pinned landing — the flight keeps its x instead of re-snapping to the card perch. */
+    locked?: boolean;
   }>({
     active: false,
     startTime: 0,
@@ -1363,7 +1365,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       }
 
       if (jump.active) {
-        if (targetCard && targetCard.isConnected && jump.from.x !== jump.to.x) {
+        if (!jump.locked && targetCard && targetCard.isConnected && jump.from.x !== jump.to.x) {
           jump.to = getCardPerch(targetCard);
         }
         const elapsed = now - jump.startTime;
@@ -1521,13 +1523,19 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       const platforms = getPlatforms();
       const curY = posRef.current.y;
       const curX = posRef.current.x;
-      let best: Platform | null = null;
-      for (const p of platforms) {
-        if (p.top <= curY + 24) continue;
-        if (targetCardRef.current && p.el === targetCardRef.current) continue;
-        if (!best || p.top < best.top) best = p;
+      const below = platforms.filter(
+        (p) =>
+          p.top > curY + 24 && (!targetCardRef.current || p.el !== targetCardRef.current)
+      );
+      if (below.length === 0) return null;
+      // Prefer the nearest platform Mario is actually above so a drop falls
+      // straight down instead of veering to a neighbour card's edge.
+      const overlapping = below.filter((p) => curX >= p.left - 8 && curX <= p.right + 8);
+      const pool = overlapping.length > 0 ? overlapping : below;
+      let best = pool[0];
+      for (let i = 1; i < pool.length; i++) {
+        if (pool[i].top < best.top) best = pool[i];
       }
-      if (!best) return null;
       const x = Math.min(Math.max(curX, best.left + 16), best.right - 16);
       return { el: best.el, x, y: best.top };
     };
@@ -1564,6 +1572,9 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         from,
         to: { x: target.x, y: target.y },
         arc: 36,
+        // Pinned landing — keep the straight-down x instead of re-snapping
+        // to the card perch mid-flight.
+        locked: true,
       };
       if (landTimerRef.current !== null) {
         window.clearTimeout(landTimerRef.current);

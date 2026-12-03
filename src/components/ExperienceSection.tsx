@@ -121,7 +121,11 @@ function ExperienceMemoModal({
       setSwitchDir(dir);
       setStageReady(false);
       onSelect(targetIdx);
-      if (panelRef.current) panelRef.current.scrollTop = 0;
+      if (panelRef.current) {
+        panelRef.current
+          .querySelector(".exp-memo-sheet__stage")
+          ?.scrollTo({ top: 0 });
+      }
       switchRaf.current = requestAnimationFrame(() => {
         switchRaf.current = requestAnimationFrame(() => setStageReady(true));
       });

@@ -878,9 +878,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   position: fixed;
   inset: 0;
   z-index: 200;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 1.25rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: rgba(0, 0, 0, 0.76);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
@@ -897,9 +900,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   }
 }
 .exp-memo-sheet {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 40rem);
+  /* margin:auto inside a scrolling flex backdrop = safe centering: the
+     sheet centers when it fits, and its top stays reachable when it doesn't
+     (plain place-items:center strands the top off-screen instead). */
+  margin: auto;
   max-height: calc(100vh - 2.5rem);
-  overflow-y: auto;
+  max-height: calc(100dvh - 2rem);
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -910,6 +919,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
 }
 .exp-modal-backdrop.is-shown .exp-memo-sheet { transform: translateY(0) scale(1); }
 .exp-memo-sheet__bar {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -951,6 +961,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
 .exp-memo-sheet__close:hover { color: var(--primary); border-color: var(--primary); }
 .exp-memo-sheet__close:active { transform: scale(0.97); }
 .exp-memo-sheet__stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   opacity: 0;
   filter: blur(2px);
   transform: translateX(0);
@@ -1031,6 +1046,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   color: var(--ink-soft);
 }
 .exp-memo-sheet__nav {
+  flex: none;
   display: flex;
   justify-content: space-between;
   gap: 1rem;
@@ -1647,7 +1663,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   .site-header__group { gap: 0.6rem; }
   .lamp-toggle { width: 2.25rem; height: 2.25rem; }
   .work-row__head, .smaller-row__head { gap: 0.35rem; }
-  .exp-memo-sheet__headers { grid-template-columns: 1fr; }
+  .exp-modal-backdrop { padding: 0.75rem; }
+  .exp-memo-sheet { padding: 1rem 1rem; border-radius: 10px; }
+  .exp-memo-sheet__headers { grid-template-columns: 1fr; gap: 0.6rem; margin-top: 0.85rem; padding-bottom: 0.85rem; }
+  .exp-memo-sheet__headers dd { font-size: 0.82rem; }
+  .exp-memo-sheet__body { padding-top: 0.85rem; }
+  .exp-memo-list { font-size: 0.83rem; line-height: 1.5; gap: 0.55rem; }
+  .exp-memo-note { margin-top: 0.9rem; }
+  .exp-memo-sheet__nav { margin-top: 1rem; padding-top: 0.75rem; }
   .work .coll-desc { min-height: 0; }
   .coll-media--link:hover .coll-cover, .coll-media--link:focus-visible .coll-cover { transform: none; }
 }
