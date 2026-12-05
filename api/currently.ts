@@ -242,33 +242,92 @@ async function getWatching(): Promise<{ data: Watching; live: boolean; debug: Tr
 // Note: since mid-2026 Spotify refresh tokens expire 6 months after the user
 // authorizes. A `reauth_required` error means: re-run the auth step in the
 // setup notes to mint a fresh refresh token.
-async function getListening(): Promise<{ data: Listening; live: boolean; reauth?: boolean }> {
+//
+// Development-Mode apps also have a per-account quota: endpoints answer
+// 429 { reason: "QUOTA_EXCEEDED" } with a Retry-After of hours. Retrying
+// through that window only burns calls, so a warm instance remembers the
+// cooldown and serves the snapshot fallback without touching Spotify until
+// it passes. Access tokens are likewise reused until shortly before expiry
+// instead of minting one per request.
+let spotifyTokenCache: { token: string; expiresAt: number } | null = null;
+let spotifyBackoffUntil = 0;
+
+function spotifyRetryAfterMs(res: Response): number {
+  const raw = res.headers.get("retry-after");
+  if (raw) {
+    const secs = Number(raw);
+    if (Number.isFinite(secs) && secs > 0) return secs * 1000;
+    const when = Date.parse(raw);
+    if (!Number.isNaN(when)) return Math.max(0, when - Date.now());
+  }
+  return 60_000;
+}
+
+function spotifyBackoff(res: Response): void {
+  spotifyBackoffUntil = Date.now() + spotifyRetryAfterMs(res);
+  console.warn(
+    `[spotify] quota/rate limited — backing off for ${Math.round(
+      (spotifyBackoffUntil - Date.now()) / 1000
+    )}s`
+  );
+}
+
+async function getListening(): Promise<{
+  data: Listening;
+  live: boolean;
+  reauth?: boolean;
+  quota?: boolean;
+}> {
   const id = process.env.SPOTIFY_CLIENT_ID;
   const secret = process.env.SPOTIFY_CLIENT_SECRET;
   const refresh = process.env.SPOTIFY_REFRESH_TOKEN;
   if (!id || !secret || !refresh) return { data: null, live: false };
+  if (Date.now() < spotifyBackoffUntil) return { data: null, live: false, quota: true };
   try {
-    const tokenRes = await fetch("https://accounts.spotify.com/api/token", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Authorization: `Basic ${btoa(`${id}:${secret}`)}`,
-      },
-      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refresh }),
-      signal: withTimeout(),
-    });
-    if (!tokenRes.ok) {
-      const body = await tokenRes.text().catch(() => "");
-      return { data: null, live: false, reauth: body.includes("invalid_grant") };
+    let accessToken: string | undefined;
+    if (spotifyTokenCache && spotifyTokenCache.expiresAt > Date.now() + 60_000) {
+      accessToken = spotifyTokenCache.token;
+    } else {
+      spotifyTokenCache = null;
+      const tokenRes = await fetch("https://accounts.spotify.com/api/token", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Authorization: `Basic ${btoa(`${id}:${secret}`)}`,
+        },
+        body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refresh }),
+        signal: withTimeout(),
+      });
+      if (tokenRes.status === 429) {
+        spotifyBackoff(tokenRes);
+        return { data: null, live: false, quota: true };
+      }
+      if (!tokenRes.ok) {
+        const body = await tokenRes.text().catch(() => "");
+        return { data: null, live: false, reauth: body.includes("invalid_grant") };
+      }
+      const minted = (await tokenRes.json()) as {
+        access_token?: string;
+        expires_in?: number;
+      };
+      if (!minted.access_token) return { data: null, live: false };
+      accessToken = minted.access_token;
+      spotifyTokenCache = {
+        token: accessToken,
+        expiresAt: Date.now() + (minted.expires_in ?? 3600) * 1000,
+      };
     }
-    const { access_token } = (await tokenRes.json()) as { access_token?: string };
-    if (!access_token) return { data: null, live: false };
-    const auth = { Authorization: `Bearer ${access_token}` };
+    const auth = { Authorization: `Bearer ${accessToken}` };
 
     const nowRes = await fetch("https://api.spotify.com/v1/me/player/currently-playing", {
       headers: auth,
       signal: withTimeout(),
     });
+    if (nowRes.status === 429) {
+      spotifyBackoff(nowRes);
+      return { data: null, live: false, quota: true };
+    }
+    if (nowRes.status === 401) spotifyTokenCache = null;
     if (nowRes.ok && nowRes.status !== 204) {
       const now = (await nowRes.json()) as Record<string, any>;
       const item = now?.item;
@@ -290,8 +349,15 @@ async function getListening(): Promise<{ data: Listening; live: boolean; reauth?
       headers: auth,
       signal: withTimeout(),
     });
+    if (recentRes.status === 429) {
+      spotifyBackoff(recentRes);
+      return { data: null, live: false, quota: true };
+    }
+    if (recentRes.status === 401) spotifyTokenCache = null;
     if (!recentRes.ok) return { data: null, live: false };
-    const [entry] = (((await recentRes.json()) as Record<string, any>).items ?? []) as Array<Record<string, any>>;
+    const [entry] = (((await recentRes.json()) as Record<string, any>).items ?? []) as Array<
+      Record<string, any>
+    >;
     const track = entry?.track;
     if (!track) return { data: null, live: false };
     return {
@@ -374,7 +440,7 @@ export default async function handler(req: any, res: any) {
     getListening(),
     getReading(),
   ]);
-  res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
+  res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=900");
   // Trakt refresh tokens are single-use and rotate; with no durable store the
   // rotated token is lost, so after ~7 days the stored one is rejected. Flag it
   // so the owner knows to re-run `npm run trakt:auth`, instead of silently
@@ -391,6 +457,7 @@ export default async function handler(req: any, res: any) {
       hardcover: reading.live ? "live" : "snapshot",
     },
     ...(listening.reauth ? { spotifyReauthRequired: true } : {}),
+    ...(listening.quota ? { spotifyQuotaExceeded: true } : {}),
     ...(traktReauth ? { traktReauthRequired: true } : {}),
     traktDebug: watching.debug,
   });
