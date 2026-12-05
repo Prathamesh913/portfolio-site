@@ -5,6 +5,7 @@ import type { BlogPost, GalleryItem } from "./data";
 import { allCaseStudies, CASE_ORDER } from "./data/caseStudies";
 import type { CaseStudy } from "./data/caseStudies";
 import { CaseStudyPage } from "./components/CaseStudyPage";
+import { BuildProjectPage } from "./components/BuildProjectPage";
 import { CurrentlySection } from "./components/CurrentlySection";
 import { ExperienceSection } from "./components/ExperienceSection";
 import { InitialLoader } from "./components/InitialLoader";
@@ -13,9 +14,11 @@ import { HireForm } from "./components/HireForm";
 import { ImageLightbox, useImageLightbox } from "./components/ImageLightbox";
 import { OutsideOfWorkPage } from "./components/OutsideOfWork";
 import { SkillsSection } from "./components/SkillsSection";
+import { SystemPage } from "./components/SystemPage";
 import { ToolkitSection } from "./components/ToolkitSection";
 import { SocialIcon } from "./components/SkillIcons";
 import { GoToTop, ScrollProgress, SiteHeader } from "./components/SiteHeader";
+
 import { ScrollJumper } from "./components/ScrollJumper";
 import { useInViewOnce } from "./lib/useInViewOnce";
 import { SkeletonUntilView } from "./lib/skullet";
@@ -33,6 +36,10 @@ const caseStudies: Record<string, CaseStudy> = Object.fromEntries(
   allCaseStudies.map((c) => [c.slug, c])
 );
 
+const buildProjectsBySlug: Record<string, (typeof buildProjects)[number]> = Object.fromEntries(
+  buildProjects.map((p) => [p.slug, p])
+);
+
 function getCaseSlug(): string | null {
   const hash = window.location.hash;
   const match = hash.match(/^#\/work\/([a-z0-9-]+)/);
@@ -42,6 +49,11 @@ function getCaseSlug(): string | null {
 function isOutsideRoute(): boolean {
   const hash = window.location.hash;
   return hash === "#/outside" || hash === "#/outside-of-work";
+}
+
+function isSystemRoute(): boolean {
+  const hash = window.location.hash;
+  return hash === "#/system" || hash === "#/design-system";
 }
 
 function isNonEmpty(value: string | undefined): value is string {
@@ -119,7 +131,7 @@ function BlogCard({ post }: { post: BlogPost }) {
 }
 
 function galleryMeta(item: GalleryItem): string {
-  return [item.type, item.year, item.device].filter((part): part is string => !!part).join(" · ");
+  return [item.type, item.device].filter((part): part is string => !!part).join(" · ");
 }
 
 function GallerySection() {
@@ -146,7 +158,7 @@ function GallerySection() {
               className="gallery-thumb"
               aria-haspopup="dialog"
               aria-label={`Open larger view: ${item.title}`}
-              data-cuelume-open
+              data-cuelume-navigate
               onClick={() => lightbox.open(i)}
             >
               <img
@@ -201,6 +213,7 @@ function App() {
   const [activeSection, setActiveSection] = useState<string>("top");
   const [caseSlug, setCaseSlug] = useState<string | null>(getCaseSlug());
   const [outsideRoute, setOutsideRoute] = useState<boolean>(isOutsideRoute());
+  const [systemRoute, setSystemRoute] = useState<boolean>(isSystemRoute());
   const [archiveView, setArchiveView] = useState<ArchiveView>(getArchiveView);
 
   const revealWork = useReveal<HTMLElement>();
@@ -227,6 +240,7 @@ function App() {
       if (hash && !hash.startsWith("#/") && hash !== "#") return;
       setCaseSlug(getCaseSlug());
       setOutsideRoute(isOutsideRoute());
+      setSystemRoute(isSystemRoute());
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", onHashChange);
@@ -235,13 +249,22 @@ function App() {
 
   useEffect(() => {
     // Subpages set their own title; restore the default on home.
-    if (!outsideRoute && (!caseSlug || !caseStudies[caseSlug])) {
+    if (
+      !outsideRoute &&
+      !systemRoute &&
+      (!caseSlug || (!caseStudies[caseSlug] && !buildProjectsBySlug[caseSlug]))
+    ) {
       document.title = "Prathamesh | Design, build, explore";
     }
-  }, [caseSlug, outsideRoute]);
+  }, [caseSlug, outsideRoute, systemRoute]);
 
   useEffect(() => {
-    if (outsideRoute || (caseSlug && caseStudies[caseSlug])) return;
+    if (
+      systemRoute ||
+      outsideRoute ||
+      (caseSlug && (caseStudies[caseSlug] || buildProjectsBySlug[caseSlug]))
+    )
+      return;
     const ids = ["work", "archive", "experience", "contact"];
     const elements = ids
       .map((id) => document.getElementById(id))
@@ -256,7 +279,16 @@ function App() {
     );
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [caseSlug, outsideRoute]);
+  }, [caseSlug, outsideRoute, systemRoute]);
+
+  if (systemRoute) {
+    return (
+      <>
+        {booted && <InitialLoader onDone={handleBootDone} />}
+        <SystemPage />
+      </>
+    );
+  }
 
   if (outsideRoute) {
     return (
@@ -272,6 +304,15 @@ function App() {
       <>
         {booted && <InitialLoader onDone={handleBootDone} />}
         <CaseStudyPage key={caseSlug} data={caseStudies[caseSlug]} />
+      </>
+    );
+  }
+
+  if (caseSlug && buildProjectsBySlug[caseSlug]) {
+    return (
+      <>
+        {booted && <InitialLoader onDone={handleBootDone} />}
+        <BuildProjectPage key={caseSlug} project={buildProjectsBySlug[caseSlug]} />
       </>
     );
   }
@@ -310,6 +351,7 @@ function App() {
 
           <section className={`work section-frame ${revealWork.revealClass}`} ref={revealWork.ref} id="work" aria-label="Work">
             <h2>Work <span className="section-count">{caseProjects.length} case studies · {toolProjects.length} tools</span></h2>
+            <p className="work-index-note">Shipped products, client work, and independent explorations.</p>
 
             <div className="collections-strip" role="list" tabIndex={0} aria-label={`Case studies: scrollable list, ${caseProjects.length} projects`}>
               {caseProjects.map((cs) => {
@@ -328,7 +370,7 @@ function App() {
                       </a>
                     )}
                     <h3 className="coll-title"><a className="work-title-link" href={href}>{cs.title}</a></h3>
-                    <p className="coll-meta">{context} · {kindLabel} · {cs.year}</p>
+                    <p className="coll-meta">{context} · {cs.year} · {cs.status}</p>
                     <p className="coll-desc">{cs.cardSummary ?? cs.summary}</p>
                     <p className="coll-links">
                       <a className="coll-link coll-link--primary" href={href}>
@@ -371,14 +413,9 @@ function App() {
                         <img className="coll-cover coll-project-cover" src={project.cover.src} alt="" loading="lazy" decoding="async" />
                       </span>
                     )}
-                    <h3 className="coll-title">{project.title}</h3>
+                    <h3 className="coll-title"><a className="work-title-link" href={`#/work/${project.slug}`}>{project.title}</a></h3>
                     <p className="coll-meta">
-                      Independent{project.openSource ? " · open source" : ""}
-                      {" · "}
-                      {project.status === "live"
-                        ? (<><span className="live-dot" aria-hidden="true">●</span> live</>)
-                        : project.status}
-                      {isNonEmpty(project.year) ? ` · ${project.year}` : ""}
+                      Independent{isNonEmpty(project.year) ? ` · ${project.year}` : ""} · {project.statusLabel}
                     </p>
                     <p className="coll-desc">{project.cardSummary ?? project.tagline ?? project.description}</p>
                     {(primaryHref || secondary.length > 0) && (
@@ -478,6 +515,7 @@ function App() {
             </p>
             <p className="footer-meta">
               © 2026 Prathamesh · <a href="#top">top ↑</a> ·{" "}
+              <a href="#/system">the system</a> ·{" "}
               <button
                 type="button"
                 className="footer-play"

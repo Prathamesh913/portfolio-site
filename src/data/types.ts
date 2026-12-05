@@ -44,6 +44,8 @@ export type BuildProject = {
   cardSummary?: string;
   description: string;
   status: BuildStatus;
+  /** Exact display label for the status chip, e.g. "Live · Open source". */
+  statusLabel: string;
   version?: string;
   year?: string;
   /** True only when the source content confirms a public/open-source release. */

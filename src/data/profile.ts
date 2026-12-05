@@ -13,8 +13,10 @@ export type SkillsGroup = {
   items: string[];
 };
 
-export const experience: ExperienceItem[] = [
-  {
+/** Single source of truth for the public contact address. */
+export const CONTACT_EMAIL = "prathameshjadhav913@gmail.com";
+
+export const experience: ExperienceItem[] = [  {
     role: "User Interface Designer",
     org: "Jio Platforms Limited",
     period: "Dec 2023 – Present",
@@ -86,5 +88,5 @@ export const outside = {
 export const socialLinks: { label: string; href: string; note: string }[] = [
   { label: "Twitter", href: "https://x.com/Prathamesh913", note: "X profile" },
   { label: "Linkedin", href: "https://www.linkedin.com/in/prathamesh-jadhav-45b20b191/", note: "LinkedIn profile" },
-  { label: "Resume", href: "https://drive.google.com/file/d/1MmFiw5d_c6Xrzg6yjxWO_lvn6DylrGhU/view?usp=sharing", note: "Résumé (PDF)" },
+  { label: "Resume", href: "#/work/service-checklists", note: "Service Checklists case study" },
 ];

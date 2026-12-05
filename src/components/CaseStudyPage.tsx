@@ -48,7 +48,7 @@ function CaseStudyGallery({ gallery }: { gallery: CaseStudy["galleries"][number]
               className="cs-screen__btn"
               aria-haspopup="dialog"
               aria-label={`Open larger view: ${s.alt}`}
-              data-cuelume-open
+              data-cuelume-navigate
               onClick={() => lightbox.open(i)}
             >
               <img src={s.src} alt={s.alt} loading="lazy" decoding="async" width={s.w} height={s.h} />
@@ -74,7 +74,7 @@ function CaseStudyGallery({ gallery }: { gallery: CaseStudy["galleries"][number]
 
 export function CaseStudyPage({ data }: { data: CaseStudy }) {
   const { prev, next } = getRelated(data.slug);
-  const hasFacts = data.role || data.scope.length > 0 || data.platform || data.status;
+  const hasFacts = data.role || data.scope.length > 0 || data.platform;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const galleriesHeading = data.kind === "exploration" ? "Gallery" : "Workflow galleries";
 
@@ -108,13 +108,20 @@ export function CaseStudyPage({ data }: { data: CaseStudy }) {
           <p className="cs-kicker">{data.kind === "exploration" ? "Design exploration" : "Case study"}</p>
           <h1 ref={headingRef} tabIndex={-1}>{data.title}</h1>
           <p className="cs-meta">{data.company} · {data.year}</p>
+          {data.status && (
+            <p className="cs-status"><span className="status-chip">{data.status}</span></p>
+          )}
           <p className="cs-summary">{data.summary}</p>
+          {data.company === "Secoraa" && (
+            <p className="cs-status-note">
+              Designed during my time at Secoraa. The design was delivered to the client; the platform was never built.
+            </p>
+          )}
           {hasFacts && (
             <dl className="cs-facts">
               {data.role && <div><dt>Role</dt><dd>{data.role}</dd></div>}
               {data.scope.length > 0 && <div><dt>Scope</dt><dd>{data.scope.join(" · ")}</dd></div>}
               {data.platform && <div><dt>Platform</dt><dd>{data.platform}</dd></div>}
-              {data.status && <div><dt>Status</dt><dd>{data.status}</dd></div>}
             </dl>
           )}
         </header>

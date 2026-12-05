@@ -88,6 +88,7 @@ export const serviceChecklists: CaseStudy = {
   role: "UI/UX Designer",
   scope: ["Interface design", "Workflow design", "Information architecture", "Prototyping"],
   platform: "Enterprise Web-on-Mobile product",
+  status: "Shipped",
   overview: [
     "This Web-on-Mobile application is an enterprise-grade, configurable checklist management ecosystem designed to streamline health, safety, and operational compliance audits across complex organizational hierarchies.",
   ],
@@ -265,7 +266,7 @@ export const recognitionPlatform: CaseStudy = {
   slug: "recognition-platform",
   title: "Employee Recognition Platform",
   company: "Secoraa",
-  year: "2025",
+  year: "2023",
   kind: "case-study",
   summary:
     "An enterprise-grade platform for corporate recognition and a vendor-driven marketplace with pricing and budget management workflows.",
@@ -273,6 +274,7 @@ export const recognitionPlatform: CaseStudy = {
   role: "UI/UX Designer",
   scope: ["Interface design", "Workflow design", "Enterprise product design"],
   platform: "Enterprise web platform",
+  status: "Client work · not built",
   overview: [
     "An enterprise-grade platform for corporate recognition and a vendor-driven marketplace with pricing and budget management workflows.",
   ],
@@ -344,7 +346,7 @@ export const policyAgentApp: CaseStudy = {
   slug: "policy-agent-app",
   title: "Policy Agent App",
   company: "Secoraa",
-  year: "2024",
+  year: "2023",
   kind: "case-study",
   summary:
     "A sales-enablement ecosystem for insurance agents featuring a real-time Automated Vehicle Verification engine via seamless API integration.",
@@ -352,6 +354,7 @@ export const policyAgentApp: CaseStudy = {
   role: "UI/UX Designer",
   scope: ["Mobile product design", "Workflow design", "Interaction design"],
   platform: "Mobile insurance sales-enablement product",
+  status: "Client work · not built",
   overview: [
     "A sales-enablement ecosystem for insurance agents featuring a real-time Automated Vehicle Verification engine via seamless API integration.",
   ],
@@ -420,6 +423,7 @@ export const mutualFundsApp: CaseStudy = {
   role: "UI/UX Designer",
   scope: ["FinTech interface design", "Information architecture", "Analytics UX"],
   platform: "FinTech web/mobile product",
+  status: "Client work · not built",
   overview: [
     "A comprehensive FinTech platform designed to simplify complex investment data through intuitive Portfolio Analytics and risk-based fund discovery.",
   ],
@@ -488,6 +492,7 @@ export const ashwiniFoods: CaseStudy = {
   role: "Designer",
   scope: ["Brand and packaging exploration"],
   platform: "Visual design exploration",
+  status: "Exploration",
   overview: [
     "An experiment for a readymade food mixes homemade brand.",
   ],
@@ -522,6 +527,7 @@ export const icelandTourism: CaseStudy = {
   role: "Designer",
   scope: ["Editorial layout", "Typography", "Visual storytelling"],
   platform: "Catalogue design exploration",
+  status: "Exploration",
   overview: [
     "A travel catalogue design exploration for iceland tourism.",
   ],

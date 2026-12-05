@@ -12,6 +12,7 @@ export const buildProjects: BuildProject[] = [
     description:
       "A premium digital gallery celebrating custom alternative movie posters and minimalist film art by independent designers. Dynamic search and filtering by title, artist, style, decade, and genre, a cinematic lightbox, and a canvas-based vintage ticket generator — with Notion as the CMS.",
     status: "live",
+    statusLabel: "Live",
     year: "2026",
     cover: { src: "/media/build/cineprint-cover.png", alt: "CinePrint project cover", aspectRatio: "16 / 9" },
     gallery: [],
@@ -30,6 +31,7 @@ export const buildProjects: BuildProject[] = [
     description:
       "Search, filter, sort, favorite, and launch games directly — without opening a launcher UI first. Self-contained Quickshell/QML plugin that follows the Omarchy visual and theming system.",
     status: "live",
+    statusLabel: "Live · Open source",
     version: "v0.1.0",
     openSource: true,
     year: "2026",
@@ -50,6 +52,7 @@ export const buildProjects: BuildProject[] = [
     description:
       "Answers one question: what do I want to work on right now? Press SUPER+D, type a few characters, and projects filter instantly — open in your editor or run dev servers, tests, builds, and Git actions without leaving the keyboard. Auto-detects project types, with Hyprland workspace awareness.",
     status: "in progress",
+    statusLabel: "In progress",
     year: "2026",
     cover: { src: "/media/build/projectdock-cover.png", alt: "ProjectDock project cover", aspectRatio: "16 / 9" },
     gallery: [],
@@ -66,6 +69,7 @@ export const buildProjects: BuildProject[] = [
       "Maps a codebase so developers and AI agents can find where behavior lives and how it connects.",
     description: "Looks at a software project and maps what it does, where that behavior lives, and how the important parts connect — so developers and AI agents find the right code faster. Reads read-only and writes one .codeatlas/ directory of machine-readable data plus readable docs, preserving uncertainty instead of guessing. Private beta, v0.5.0.",
     status: "active beta",
+    statusLabel: "Private beta",
     year: "2026",
     cover: { src: "/media/build/codeatlas-cover.png", alt: "CodeAtlas project cover", aspectRatio: "16 / 9" },
     gallery: [],
@@ -83,6 +87,7 @@ export const buildProjects: BuildProject[] = [
     description:
       "Real-time GPU shaders for the entire display — grayscale, warm paper tones, and high-contrast e-ink effects. Toggle with one click from the bar widget, a preset menu, keyboard shortcuts, or the command line.",
     status: "live",
+    statusLabel: "Live",
     year: "2026",
     cover: { src: "/media/build/papermode-cover.png", alt: "Paper Mode project cover", aspectRatio: "16 / 9" },
     gallery: [],

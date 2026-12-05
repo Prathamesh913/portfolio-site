@@ -11,6 +11,7 @@
 // crossfade) and announces itself, so the lamp toggle stays in sync.
 
 import { useEffect } from "react";
+import { emitBackdropRipple } from "../components/PlasmaBackdrop";
 import { applyTheme } from "./theme";
 
 type SectionKey = "w" | "a" | "e" | "c";
@@ -41,14 +42,23 @@ export function useKeyboardShortcuts(): void {
       const key = event.key.toLowerCase();
       if (key === "t") {
         event.preventDefault();
+        const lamp = document.querySelector<HTMLElement>(".lamp-toggle");
+        if (lamp) {
+          const rect = lamp.getBoundingClientRect();
+          emitBackdropRipple(rect.left + rect.width / 2, rect.top + rect.height / 2, 240, 5);
+        }
         const current = document.documentElement.dataset.theme === "light" ? "light" : "dark";
         applyTheme(current === "light" ? "dark" : "light");
         return;
       }
       const hash = SECTIONS[key as SectionKey];
       if (hash) {
+        // Only own the key when the section exists on this route; subpages
+        // (case study, outside, system) have no home sections.
+        const target = document.querySelector(hash);
+        if (!target) return;
         event.preventDefault();
-        document.querySelector(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     };
     window.addEventListener("keydown", onKeyDown);
