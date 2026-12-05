@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { play } from "cuelume";
 
 // Shared lightbox used by both the Archive gallery and case-study images.
 // Each caller supplies its own entry set and trigger buttons, so navigation
@@ -107,7 +108,7 @@ export function ImageLightbox({
       <div className="gallery-lightbox__panel" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
         <div className="gallery-lightbox__bar">
           {hasMany && <p className="gallery-lightbox__count">{index + 1} / {entries.length}</p>}
-          <button type="button" className="gallery-lightbox__btn" onClick={requestClose} aria-label="Close larger view" data-cuelume-close>Close ✕</button>
+          <button type="button" className="gallery-lightbox__btn" onClick={requestClose} aria-label="Close larger view" data-cuelume-navigate>Close ✕</button>
         </div>
         <img
           className="gallery-lightbox__img"
@@ -135,8 +136,10 @@ export function ImageLightbox({
             <button
               type="button"
               className="gallery-lightbox__btn"
-              data-cuelume-navigate
-              onClick={() => onNavigate(prevIndex)}
+              onClick={() => {
+                play("ready");
+                onNavigate(prevIndex);
+              }}
               aria-label={`Previous: ${entries[prevIndex].title ?? entries[prevIndex].alt}`}
             >
               ← Prev
@@ -144,8 +147,10 @@ export function ImageLightbox({
             <button
               type="button"
               className="gallery-lightbox__btn"
-              data-cuelume-navigate
-              onClick={() => onNavigate(nextIndex)}
+              onClick={() => {
+                play("ready");
+                onNavigate(nextIndex);
+              }}
               aria-label={`Next: ${entries[nextIndex].title ?? entries[nextIndex].alt}`}
             >
               Next →

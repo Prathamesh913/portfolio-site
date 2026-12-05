@@ -15,7 +15,7 @@ function modeFromDom(): SkulletMode {
  * Palette follows the portfolio's orange/black instrument look:
  * - dark: soft white base on black, quiet highlight
  * - light: faint black base on porcelain, bright highlight
- * A slow shimmer matches the calm plasma backdrop, and `smart` reveal
+ * A slow shimmer matches the calm pra water backdrop, and `smart` reveal
  * crossfades fast loads instead of flashing a skeleton.
  * Mode syncs to the lamp toggle (`theme-changed` event) so skeletons
  * match whichever theme the page is actually in.

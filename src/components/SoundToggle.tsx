@@ -34,7 +34,7 @@ export function SoundToggle() {
       play("tap", { emphasis: "subtle" });
       return;
     }
-    play("close", { emphasis: "subtle" });
+    play("navigate", { emphasis: "subtle" });
     window.setTimeout(() => setEnabled(false), 120);
   };
 

@@ -12,8 +12,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { play } from "cuelume";
 import { CmdlineToast, type ToastMessage } from "./CmdlineToast";
+import { CONTACT_EMAIL } from "../data/profile";
 
-const CONTACT_EMAIL = "prathameshjadhav913@gmail.com";
 const ENDPOINTS = ["/api/contact", "/.netlify/functions/contact"];
 const TIMEOUT_MS = 10_000;
 

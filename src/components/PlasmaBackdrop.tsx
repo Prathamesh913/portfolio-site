@@ -1,105 +1,69 @@
 import { useEffect, useRef } from "react";
-import create, { meta } from "ascii-magic-art/pieces/plasma.js";
+import { play } from "cuelume";
 
-/* Plasma backdrop — ASCII Magic's "Sine Plasma" (MIT), re-coloured for the
-   site. The piece is a 88×30 frame at 30fps; we draw it cover-fit on a canvas
-   behind the page, tinted into the brand's copper family in dark mode and a
-   cool graphite in light mode.
+/* Devanagari pra water field.
+   A two-buffer ripple (Gaussian impulses + damped edge reflections) drives
+   slope displacement, 3-weight typographic crest sprites, and an 8x8 Bayer
+   dither with temporal smoothing. One theme colour (--primary); tone comes from
+   density, subtle crest swell, and physical wave sway. */
 
-   Both themes draw the Devanagari mark प्र instead of the source blocks: the
-   field becomes a drifting grid of the site's initial, one mark per source
-   cell. Each mark keeps its original density as scale and opacity, and a slow
-   per-glyph breath keeps the texture alive without competing with the page.
-   Dark tones are derived from --primary; light tones stay neutral so the
-   porcelain paper never reads as sepia. */
-
-const FRAME_FPS = 15;
-const SPEED = 0.6;
-const ALPHA_DARK = 0.32;
-const ALPHA_LIGHT = 0.25;
-/** Cell width as a fraction of font size for JetBrains Mono. */
-const CELL_RATIO = 0.6;
-const ASPECT = 1 / CELL_RATIO;
-/** The mark. Source density (░▒▓█) becomes glyph size plus opacity. */
+const MAX_COLS = 160;
+const MAX_ROWS = 84;
+const FRAME_MS = 1000 / 24;
+const WAVE_EVERY_N_TICKS = 2;
+const DAMPING = 0.96;
 const GLYPH = "प्र";
 const GLYPH_FONT =
   '"Noto Sans Devanagari", "Nirmala UI", "Devanagari Sangam MN", system-ui, sans-serif';
-const DENSITY: Record<string, number> = { "░": 0, "▒": 1, "▓": 2, "█": 3 };
-/** Draw one mark every N cells; 1 keeps the full 88×30 weave. */
-const GLYPH_STEP = 1;
-/** Mark size as a fraction of its cell, kept small for a fine texture. */
-const GLYPH_FIT = 0.62;
-/** Source density ░▒▓█ → mark size and opacity, so the plasma's shape survives
-    the swap from blocks to a single glyph. */
-const SIZE_RAMP = [0.7, 0.8, 0.9, 1];
-const ALPHA_RAMP = [0.32, 0.5, 0.74, 1];
-/** Frame held for visitors who prefer reduced motion. */
-const STILL_TIME = 2.6;
+const GLYPH_FIT = 0.6;
+const CELL_RATIO = 0.65;
+const ASPECT = 1 / CELL_RATIO;
+const BASE_ALPHA = 0.22;
+const CREST_ALPHA = 0.68;
+const TEMPORAL_LERP = 0.18;
+const THRESHOLD_BAND = 0.07;
+const AUTO_DROP_INTERVAL_S = 5.5;
+const MOVE_THROTTLE_MS = 40;
+const MOVE_MIN_DIST_PX = 8;
+const SKIP_SPEED_PX_MS = 1.15;
+const SKIP_COOLDOWN_MS = 280;
+const SCROLL_THROTTLE_MS = 45;
+const SPRITE_WEIGHTS = [400, 500, 700] as const;
+const INTERACTIVE_CLICK_SELECTOR =
+  'a, button, input, textarea, select, label, summary, [role="button"], [role="dialog"], [data-cuelume-tap], [data-cuelume-navigate], [data-cuelume-select], [data-cuelume-toggle]';
 
-type Rgb = [number, number, number];
+export type BackdropRippleDetail = {
+  x: number;
+  y: number;
+  amount?: number;
+  radius?: number;
+};
 
-function hexToRgb(hex: string): Rgb | null {
-  const m = hex.trim().match(/^#?([\da-f]{6})$/i);
-  if (!m) return null;
-  const n = parseInt(m[1], 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-function rgbToHsl([r, g, b]: Rgb): [number, number, number] {
-  r /= 255;
-  g /= 255;
-  b /= 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) return [0, 0, l * 100];
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  let h: number;
-  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
-  else if (max === g) h = (b - r) / d + 2;
-  else h = (r - g) / d + 4;
-  return [(h / 6) * 360, s * 100, l * 100];
-}
-
-function hslToHex(h: number, s: number, l: number): string {
-  h = ((h % 360) + 360) % 360;
-  s /= 100;
-  l /= 100;
-  const k = (n: number) => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = (n: number) =>
-    l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return (
-    "#" +
-    [f(0), f(8), f(4)]
-      .map((v) => Math.round(v * 255).toString(16).padStart(2, "0"))
-      .join("")
+/** Emit a ripple into the background pra water field at viewport coordinates. */
+export function emitBackdropRipple(
+  x: number,
+  y: number,
+  amount = 135,
+  radius = 3
+): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent<BackdropRippleDetail>("backdrop:ripple", {
+      detail: { x, y, amount, radius },
+    })
   );
 }
 
-/** Collapse the rainbow into four inks: copper tones around the brand hue in
-    dark mode, and neutral cool-greys in light mode so the field never adds a
-    yellow cast to the porcelain paper. */
-const TONES = 4;
-function tintedPalette(source: Record<string, string>, baseHue: number, light: boolean) {
-  const colors = Array.from({ length: TONES }, (_, i) =>
-    light
-      ? hslToHex(214, 5 + i * 1.5, 56 + i * 4.5)
-      : hslToHex(baseHue + 2 + i * 2, 38 + i * 4, 29 + i * 6)
-  );
-  const index: Record<string, number> = {};
-  for (const [key, hex] of Object.entries(source)) {
-    const rgb = hexToRgb(hex);
-    if (!rgb) {
-      index[key] = 0;
-      continue;
-    }
-    const [h] = rgbToHsl(rgb);
-    index[key] = Math.min(TONES - 1, Math.floor((h / 360) * TONES));
-  }
-  return { colors, index };
-}
+const BAYER = [
+  [0, 32, 8, 40, 2, 34, 10, 42],
+  [48, 16, 56, 24, 50, 18, 58, 26],
+  [12, 44, 4, 36, 14, 46, 6, 38],
+  [60, 28, 52, 20, 62, 30, 54, 22],
+  [3, 35, 11, 43, 1, 33, 9, 41],
+  [51, 19, 59, 27, 49, 17, 57, 25],
+  [15, 47, 7, 39, 13, 45, 5, 37],
+  [63, 31, 55, 23, 61, 29, 53, 21],
+];
 
 export function PlasmaBackdrop() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -111,43 +75,76 @@ export function PlasmaBackdrop() {
     if (!ctx) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const drawPiece = create();
+    let reduced = motion.matches;
+    let disposed = false;
 
     let width = 0;
     let height = 0;
     let dpr = 1;
-    let cellW = 16;
-    let cellH = 27;
+    let cols = 88;
+    let rows = 30;
+    let cellW = 12;
+    let cellH = 18.5;
     let offsetX = 0;
     let offsetY = 0;
-    let inkW = 16;
-    let inkH = 27;
-    let ink = "#eeeeee";
-    let toneColors: string[] = [];
-    let toneIndex: Record<string, number> = {};
-    /** One pre-rendered प्र per ink tone, so the frame draws images, not text. */
+    let ink = "#EC5B2B";
+    let alphaScale = 1;
+    let maxDisplace = 3.2;
     let sprites: HTMLCanvasElement[] = [];
-    let alpha = ALPHA_DARK;
-    let elapsed = 0;
-    let lastTick = 0;
+
+    let current = new Float32Array(cols * rows);
+    let previous = new Float32Array(cols * rows);
+    let shown = new Float32Array(cols * rows);
+    let swellAxSin = new Float32Array(cols);
+    let swellAxCos = new Float32Array(cols);
+    let swellAySin = new Float32Array(rows);
+    let swellAyCos = new Float32Array(rows);
+    let swellBxSin = new Float32Array(cols);
+    let swellBxCos = new Float32Array(cols);
+    let swellBySin = new Float32Array(rows);
+    let swellByCos = new Float32Array(rows);
+
     let raf = 0;
-    let disposed = false;
+    let lastTick = 0;
+    let tickCount = 0;
+    let time = 0;
+    let lastDrop = 0;
+    let lastMoveTime = 0;
+    let lastMoveX = -999;
+    let lastMoveY = -999;
+    let lastSkipTime = 0;
+    let lastScrollTime = 0;
+    let lastScrollY = window.scrollY;
+    const pendingTimeouts = new Set<number>();
+
+    const clearTimeouts = () => {
+      pendingTimeouts.forEach((id) => window.clearTimeout(id));
+      pendingTimeouts.clear();
+    };
 
     const readTheme = () => {
-      const styles = getComputedStyle(canvas);
-      ink = styles.color || ink;
-      // The inline boot script always stamps data-theme; fall back to the OS.
-      const theme = document.documentElement.dataset.theme;
-      const isLightTheme = theme
-        ? theme === "light"
-        : window.matchMedia("(prefers-color-scheme: light)").matches;
-      alpha = (isLightTheme ? ALPHA_LIGHT : ALPHA_DARK) * (window.innerWidth < 640 ? 0.7 : 1);
+      ink = getComputedStyle(canvas).color || "#EC5B2B";
+      const isPhone = window.innerWidth < 640;
+      alphaScale = isPhone ? 0.68 : 1;
+      maxDisplace = isPhone ? 2.4 : 3.4;
+    };
 
-      const primary = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
-      const rgb = hexToRgb(primary) ?? [236, 91, 43];
-      const tinted = tintedPalette(meta.palette, rgbToHsl(rgb)[0], isLightTheme);
-      toneColors = tinted.colors;
-      toneIndex = tinted.index;
+    const allocBuffers = (nextCols: number, nextRows: number) => {
+      if (nextCols === cols && nextRows === rows && current.length === cols * rows) return;
+      cols = nextCols;
+      rows = nextRows;
+      const len = cols * rows;
+      current = new Float32Array(len);
+      previous = new Float32Array(len);
+      shown = new Float32Array(len);
+      swellAxSin = new Float32Array(cols);
+      swellAxCos = new Float32Array(cols);
+      swellAySin = new Float32Array(rows);
+      swellAyCos = new Float32Array(rows);
+      swellBxSin = new Float32Array(cols);
+      swellBxCos = new Float32Array(cols);
+      swellBySin = new Float32Array(rows);
+      swellByCos = new Float32Array(rows);
     };
 
     const layout = () => {
@@ -158,72 +155,190 @@ export function PlasmaBackdrop() {
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Cover the viewport with the piece's native 88×30 grid.
-      cellW = Math.max(width / meta.cols, height / (meta.rows * ASPECT));
+      const targetW = width < 640 ? 10 : 12;
+      const targetH = targetW * ASPECT;
+      const nextCols = Math.min(MAX_COLS, Math.max(24, Math.ceil(width / targetW)));
+      const nextRows = Math.min(MAX_ROWS, Math.max(16, Math.ceil(height / targetH)));
+      allocBuffers(nextCols, nextRows);
+
+      cellW = Math.max(width / cols, height / (rows * ASPECT));
       cellH = cellW * ASPECT;
-      offsetX = (width - meta.cols * cellW) / 2;
-      offsetY = (height - meta.rows * cellH) / 2;
-      inkW = cellW * GLYPH_STEP;
-      inkH = cellH * GLYPH_STEP;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      offsetX = (width - cols * cellW) / 2;
+      offsetY = (height - rows * cellH) / 2;
     };
 
-    /** Fit प्र inside one mark slot, once per tone, at device resolution. */
+    /** Pre-render 3 weights of pra per theme so crests swell cleanly via drawImage. */
     const buildSprites = () => {
       const probe = document.createElement("canvas").getContext("2d");
       if (!probe) return;
-
-      let fontPx = inkH;
+      // Fit against the heaviest weight so bold crests never clip their cell.
+      let fontPx = cellH;
       for (let i = 0; i < 6; i++) {
-        probe.font = `500 ${fontPx}px ${GLYPH_FONT}`;
+        probe.font = `700 ${fontPx}px ${GLYPH_FONT}`;
         const m = probe.measureText(GLYPH);
         const glyphH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent || fontPx;
-        const fit = Math.min(1, (inkW * GLYPH_FIT) / (m.width || fontPx), (inkH * GLYPH_FIT) / glyphH);
+        const fit = Math.min(1, (cellW * GLYPH_FIT) / (m.width || fontPx), (cellH * GLYPH_FIT) / glyphH);
         if (fit >= 0.995) break;
         fontPx *= fit;
       }
 
-      const colors = toneColors.length ? toneColors : [ink];
-      sprites = colors.map((color) => {
-        const sprite = document.createElement("canvas");
-        sprite.width = Math.max(1, Math.round(inkW * dpr));
-        sprite.height = Math.max(1, Math.round(inkH * dpr));
-        const g = sprite.getContext("2d");
-        if (!g) return sprite;
+      const nextSprites: HTMLCanvasElement[] = [];
+      for (const weight of SPRITE_WEIGHTS) {
+        const off = document.createElement("canvas");
+        off.width = Math.max(1, Math.round(cellW * dpr));
+        off.height = Math.max(1, Math.round(cellH * dpr));
+        const g = off.getContext("2d");
+        if (!g) continue;
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        g.fillStyle = color;
-        g.font = `500 ${fontPx}px ${GLYPH_FONT}`;
+        g.fillStyle = ink;
+        g.font = `${weight} ${fontPx}px ${GLYPH_FONT}`;
         g.textAlign = "center";
         g.textBaseline = "middle";
-        g.fillText(GLYPH, inkW / 2, inkH / 2);
-        return sprite;
-      });
+        g.fillText(GLYPH, cellW / 2, cellH / 2);
+        nextSprites.push(off);
+      }
+      sprites = nextSprites;
     };
 
-    const draw = (seconds: number) => {
+    /** Soft Gaussian splat prevents single-cell checkerboard ringing. */
+    const disturb = (clientX: number, clientY: number, amount: number, radius = 2) => {
+      const gx = Math.floor((clientX - offsetX) / cellW);
+      const gy = Math.floor((clientY - offsetY) / cellH);
+      const sigma2 = radius * radius * 0.65;
+      for (let dy = -radius; dy <= radius; dy++) {
+        const y = gy + dy;
+        if (y < 1 || y >= rows - 1) continue;
+        for (let dx = -radius; dx <= radius; dx++) {
+          const x = gx + dx;
+          if (x < 1 || x >= cols - 1) continue;
+          const dist2 = dx * dx + dy * dy;
+          if (dist2 > radius * radius) continue;
+          const weight = Math.exp(-dist2 / (2 * sigma2));
+          const i = y * cols + x;
+          current[i] += amount * weight;
+          previous[i] += amount * weight;
+        }
+      }
+    };
+
+    /** Two-buffer ripple with soft perimeter reflection for echoing splashes. */
+    const stepWave = () => {
+      for (let y = 1; y < rows - 1; y++) {
+        const row = y * cols;
+        for (let x = 1; x < cols - 1; x++) {
+          const i = row + x;
+          previous[i] =
+            ((current[i - 1] + current[i + 1] + current[i - cols] + current[i + cols]) / 2 -
+              previous[i]) *
+            DAMPING;
+        }
+      }
+      const swap = current;
+      current = previous;
+      previous = swap;
+
+      // Reflect 35% of edge energy back inward while keeping simulation damped.
+      const lastRow = (rows - 1) * cols;
+      const innerBottom = (rows - 2) * cols;
+      for (let x = 1; x < cols - 1; x++) {
+        current[x] = current[cols + x] * 0.35;
+        current[lastRow + x] = current[innerBottom + x] * 0.35;
+      }
+      for (let y = 1; y < rows - 1; y++) {
+        const row = y * cols;
+        current[row] = current[row + 1] * 0.35;
+        current[row + cols - 1] = current[row + cols - 2] * 0.35;
+      }
+    };
+
+    const draw = () => {
       ctx.clearRect(0, 0, width, height);
-      if (!sprites.length) return;
+      if (sprites.length === 0) return;
 
-      const frame = drawPiece(seconds);
-      const rows = frame.text.split("\n");
-      const colors = frame.color.split("\n");
+      // Two counter-drifting diagonal swells computed via 1D trig decomposition.
+      for (let x = 0; x < cols; x++) {
+        const a = x * 0.055 - time * 0.22;
+        const b = x * 0.038 + time * 0.16;
+        swellAxSin[x] = Math.sin(a);
+        swellAxCos[x] = Math.cos(a);
+        swellBxSin[x] = Math.sin(b);
+        swellBxCos[x] = Math.cos(b);
+      }
+      for (let y = 0; y < rows; y++) {
+        const a = y * 0.045;
+        const b = -y * 0.062;
+        swellAySin[y] = Math.sin(a);
+        swellAyCos[y] = Math.cos(a);
+        swellBySin[y] = Math.sin(b);
+        swellByCos[y] = Math.cos(b);
+      }
 
-      for (let y = 0; y < rows.length; y += GLYPH_STEP) {
-        const text = rows[y];
-        const colorRow = colors[y] ?? "";
-        const centerY = offsetY + (y + GLYPH_STEP / 2) * cellH;
-        for (let x = 0; x < text.length; x += GLYPH_STEP) {
-          const density = DENSITY[text[x]];
-          if (density === undefined) continue;
-          const sprite = sprites[toneIndex[colorRow[x]] ?? 0] ?? sprites[0];
-          if (!sprite) continue;
-          // Slow, staggered breath: the field moves, the marks breathe with it.
-          const pulse = 0.94 + 0.06 * Math.sin(seconds * 1.1 + x * 0.55 + y * 0.85);
-          const w = inkW * SIZE_RAMP[density] * pulse;
-          const h = inkH * SIZE_RAMP[density] * pulse;
-          ctx.globalAlpha = alpha * ALPHA_RAMP[density];
-          ctx.drawImage(sprite, offsetX + (x + GLYPH_STEP / 2) * cellW - w / 2, centerY - h / 2, w, h);
+      const halfW = cellW * 0.5;
+      const halfH = cellH * 0.5;
+
+      for (let y = 0; y < rows; y++) {
+        const bayerRow = BAYER[y & 7];
+        const centerY = offsetY + y * cellH + halfH;
+        const rowOffset = y * cols;
+        const aySin = swellAySin[y];
+        const ayCos = swellAyCos[y];
+        const bySin = swellBySin[y];
+        const byCos = swellByCos[y];
+        const interiorY = y > 0 && y < rows - 1;
+
+        for (let x = 0; x < cols; x++) {
+          const i = rowOffset + x;
+          const threshold = (bayerRow[x & 7] + 0.5) / 64;
+          const heightValue = Math.max(-1, Math.min(1, current[i] / 210));
+
+          const swellA = swellAxSin[x] * ayCos + swellAxCos[x] * aySin;
+          const swellB = swellBxSin[x] * byCos + swellBxCos[x] * bySin;
+          const swell = swellA * 0.08 + swellB * 0.055;
+          const brightness = 0.42 + swell + heightValue * 0.52;
+
+          const edge = Math.max(
+            0,
+            Math.min(1, (brightness - (threshold - THRESHOLD_BAND)) / (THRESHOLD_BAND * 2))
+          );
+          const mask = edge * edge * (3 - 2 * edge);
+          const swellBand = Math.max(0, swellA * 0.55 + swellB * 0.45);
+          const waveEnergy = Math.max(Math.abs(heightValue), swellBand * 0.16);
+          const crestStrength = reduced
+            ? 0
+            : Math.max(0, Math.min(1, (waveEnergy - 0.04) / 0.34));
+          const toneAlpha = BASE_ALPHA + (CREST_ALPHA - BASE_ALPHA) * crestStrength;
+          const targetAlpha = mask * toneAlpha * alphaScale;
+
+          const nextAlpha = reduced
+            ? targetAlpha
+            : shown[i] + (targetAlpha - shown[i]) * TEMPORAL_LERP;
+          shown[i] = nextAlpha;
+          if (nextAlpha < 0.012) continue;
+
+          // Physical wave sway from local height gradient + gentle swell bob.
+          let dx = 0;
+          let dy = 0;
+          if (!reduced && interiorY && x > 0 && x < cols - 1) {
+            const gradX = (current[i + 1] - current[i - 1]) * 0.5;
+            const gradY = (current[i + cols] - current[i - cols]) * 0.5;
+            dx = Math.max(-maxDisplace, Math.min(maxDisplace, gradX * 0.055 + swellA * 0.9));
+            dy = Math.max(-maxDisplace, Math.min(maxDisplace, gradY * 0.055 + swellB * 1.1));
+          }
+
+          const spriteIdx = crestStrength >= 0.65 ? 2 : crestStrength >= 0.22 ? 1 : 0;
+          const sprite = sprites[spriteIdx] ?? sprites[0];
+          const drawScale = 1 + crestStrength * 0.16;
+          const dw = cellW * drawScale;
+          const dh = cellH * drawScale;
+
+          ctx.globalAlpha = nextAlpha;
+          ctx.drawImage(
+            sprite,
+            offsetX + x * cellW + halfW + dx - dw * 0.5,
+            centerY + dy - dh * 0.5,
+            dw,
+            dh
+          );
         }
       }
       ctx.globalAlpha = 1;
@@ -231,17 +346,24 @@ export function PlasmaBackdrop() {
 
     const tick = (now: number) => {
       raf = 0;
-      const step = 1000 / FRAME_FPS;
-      if (now - lastTick >= step) {
-        elapsed += Math.min(now - lastTick, 250) / 1000;
+      if (now - lastTick >= FRAME_MS) {
+        time += Math.min(now - lastTick, 250) / 1000;
         lastTick = now;
-        draw(elapsed * SPEED);
+        tickCount += 1;
+        if (tickCount % WAVE_EVERY_N_TICKS === 0) {
+          stepWave();
+        }
+        if (time - lastDrop > AUTO_DROP_INTERVAL_S) {
+          lastDrop = time;
+          disturb(Math.random() * width, Math.random() * height, 75, 2);
+        }
+        draw();
       }
       raf = requestAnimationFrame(tick);
     };
 
     const start = () => {
-      if (disposed || raf || document.hidden) return;
+      if (disposed || reduced || raf || document.hidden) return;
       lastTick = performance.now();
       raf = requestAnimationFrame(tick);
     };
@@ -254,48 +376,148 @@ export function PlasmaBackdrop() {
     const restart = () => {
       if (disposed) return;
       stop();
+      clearTimeouts();
       layout();
       readTheme();
       buildSprites();
-      if (motion.matches) {
-        draw(STILL_TIME);
-      } else {
-        start();
+      if (reduced) draw();
+      else start();
+    };
+
+    const spawnStoneSkips = (startX: number, startY: number, dirX: number, dirY: number) => {
+      const hops = [
+        { delay: 65, dist: 56, amount: 88, radius: 2 },
+        { delay: 145, dist: 108, amount: 58, radius: 2 },
+        { delay: 235, dist: 152, amount: 34, radius: 1 },
+      ];
+      for (const hop of hops) {
+        const tid = window.setTimeout(() => {
+          pendingTimeouts.delete(tid);
+          if (disposed || reduced || document.hidden) return;
+          const hx = Math.max(12, Math.min(width - 12, startX + dirX * hop.dist));
+          const hy = Math.max(12, Math.min(height - 12, startY + dirY * hop.dist));
+          disturb(hx, hy, hop.amount, hop.radius);
+          if (!raf) start();
+        }, hop.delay);
+        pendingTimeouts.add(tid);
       }
     };
 
-    restart();
+    const onPointerMove = (event: PointerEvent) => {
+      if (reduced || document.hidden) return;
+      const now = performance.now();
+      const dt = now - lastMoveTime;
+      const dx = event.clientX - lastMoveX;
+      const dy = event.clientY - lastMoveY;
+      const dist2 = dx * dx + dy * dy;
+      if (dt < MOVE_THROTTLE_MS || dist2 < MOVE_MIN_DIST_PX * MOVE_MIN_DIST_PX) {
+        return;
+      }
 
-    const onResize = () => restart();
-    const onVisibility = () =>
-      document.hidden ? stop() : motion.matches ? undefined : start();
-    const onMotionChange = () => restart();
-    const observer = new MutationObserver(() => {
+      const dist = Math.sqrt(dist2);
+      const speed = dt > 0 && lastMoveTime > 0 ? dist / dt : 0;
+      lastMoveTime = now;
+      lastMoveX = event.clientX;
+      lastMoveY = event.clientY;
+
+      disturb(event.clientX, event.clientY, 22, 2);
+      if (speed >= SKIP_SPEED_PX_MS && now - lastSkipTime >= SKIP_COOLDOWN_MS) {
+        lastSkipTime = now;
+        spawnStoneSkips(event.clientX, event.clientY, dx / dist, dy / dist);
+      }
+      if (!raf) start();
+    };
+
+    const onClick = (event: MouseEvent) => {
+      if (reduced || document.hidden) return;
+      const target = event.target as Element | null;
+      if (target?.closest(".lamp-toggle")) return;
+      disturb(event.clientX, event.clientY, 145, 3);
+      if (!raf) start();
+
+      if (
+        !document.body.classList.contains("is-game-playing") &&
+        !document.querySelector('[role="dialog"]') &&
+        !target?.closest(INTERACTIVE_CLICK_SELECTOR) &&
+        !window.getSelection()?.toString()
+      ) {
+        play("attention");
+      }
+    };
+
+    const onScroll = () => {
+      if (reduced || document.hidden) return;
+      const now = performance.now();
+      if (now - lastScrollTime < SCROLL_THROTTLE_MS) return;
+      const delta = window.scrollY - lastScrollY;
+      lastScrollY = window.scrollY;
+      lastScrollTime = now;
+      const mag = Math.abs(delta);
+      if (mag < 4) return;
+
+      const energy = Math.min(52, 14 + mag * 0.45);
+      const bands = width >= 900 ? 4 : 3;
+      const dirOffset = delta > 0 ? 0.12 : -0.12;
+      for (let b = 0; b < bands; b++) {
+        const yFrac = Math.min(0.92, Math.max(0.08, (b + 0.5) / bands + dirOffset));
+        const wy = height * yFrac;
+        disturb(width * 0.05, wy, energy, 2);
+        disturb(width * 0.95, wy, energy, 2);
+      }
+      if (!raf) start();
+    };
+
+    const onBackdropRipple = (event: Event) => {
+      if (reduced || document.hidden) return;
+      const detail = (event as CustomEvent<BackdropRippleDetail>).detail;
+      if (!detail || typeof detail.x !== "number" || typeof detail.y !== "number") return;
+      disturb(detail.x, detail.y, detail.amount ?? 135, detail.radius ?? 3);
+      if (!raf) start();
+    };
+
+    const onVisibility = () => (document.hidden ? stop() : reduced ? undefined : start());
+    const onMotionChange = () => {
+      reduced = motion.matches;
+      restart();
+    };
+    const themeObserver = new MutationObserver(() => {
       readTheme();
       buildSprites();
-      if (motion.matches) draw(STILL_TIME);
+      if (reduced) draw();
     });
 
-    window.addEventListener("resize", onResize);
+    restart();
+
+    window.addEventListener("resize", restart);
     document.addEventListener("visibilitychange", onVisibility);
     motion.addEventListener("change", onMotionChange);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("click", onClick, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("backdrop:ripple", onBackdropRipple);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
 
-    // Re-layout once the mono face and the Devanagari mark are in: cell widths
-    // assume the mono advance, and the sprite needs its real metrics.
     const fonts = document.fonts;
-    fonts?.load(`500 64px "Noto Sans Devanagari"`, GLYPH).catch(() => undefined);
+    fonts?.load(`700 64px "Noto Sans Devanagari"`, GLYPH).catch(() => undefined);
     fonts?.ready.then(() => {
-      if (!disposed && !document.hidden) restart();
+      if (!disposed) restart();
     });
 
     return () => {
       disposed = true;
       stop();
-      window.removeEventListener("resize", onResize);
+      clearTimeouts();
+      window.removeEventListener("resize", restart);
       document.removeEventListener("visibilitychange", onVisibility);
       motion.removeEventListener("change", onMotionChange);
-      observer.disconnect();
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("click", onClick);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("backdrop:ripple", onBackdropRipple);
+      themeObserver.disconnect();
     };
   }, []);
 

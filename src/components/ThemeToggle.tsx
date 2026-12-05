@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { emitBackdropRipple } from "./PlasmaBackdrop";
 import { applyTheme, getInitialTheme, getSystemTheme, getStoredTheme, STORAGE_KEY, type Theme } from "../lib/theme";
 
 function nextTheme(theme: Theme): Theme {
@@ -58,7 +59,11 @@ export function ThemeToggle() {
       aria-label={isOn ? "Switch to light mode" : "Switch to dark mode"}
       title={isOn ? "Switch to light mode" : "Switch to dark mode"}
       data-cuelume-toggle
-      onClick={() => setTheme(nextTheme)}
+      onClick={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        emitBackdropRipple(rect.left + rect.width / 2, rect.top + rect.height / 2, 240, 5);
+        setTheme(nextTheme);
+      }}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <circle className="lamp-glow" cx="12" cy="14" r="7" />

@@ -149,4 +149,9 @@ function localApi(): Plugin {
 
 export default defineConfig({
   plugins: [react(), localApi()],
+  server: {
+    // Cloudflare quick tunnels forward an arbitrary Host header. Vite blocks
+    // unknown hosts by default; allow only the tunnel suffix for dev previews.
+    allowedHosts: [".trycloudflare.com"],
+  },
 });

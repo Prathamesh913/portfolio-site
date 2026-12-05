@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { play } from "cuelume";
+import { emitBackdropRipple } from "./PlasmaBackdrop";
 
 const CARD_SELECTOR = ".currently-card, .github-card, .coll-card, .gallery-card, .exp-sleeve, .skills-card, .toolkit-cell";
 const PLATFORM_SELECTOR = `${CARD_SELECTOR}, .site-footer`;
@@ -839,6 +840,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         setInviteLanded(true);
         const id = ++fxIdRef.current;
         setDusts([{ id, x: livePerch.x - window.scrollX, y: livePerch.y - window.scrollY }]);
+        emitBackdropRipple(livePerch.x - window.scrollX, livePerch.y - window.scrollY, 120, 3);
         window.setTimeout(() => setDusts([]), 300);
         liveCard.classList.remove("is-jumper-hit");
         void (liveCard as HTMLElement).offsetWidth;
@@ -909,7 +911,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     window.addEventListener("click", onCaptureClick, true);
     window.addEventListener("keydown", onCaptureKey, true);
 
-    const playCue = (name: "tap" | "select" | "success" | "count" | "warning" | "open") => {
+    const playCue = (name: "tap" | "select" | "success" | "count" | "warning" | "navigate") => {
       const now = performance.now();
       if (now - lastSoundRef.current < SOUND_COOLDOWN_MS) return;
       lastSoundRef.current = now;
@@ -929,7 +931,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     const focusContactForm = () => {
       const input = document.querySelector<HTMLElement>("#hire-from, #hire-message, #contact input, #contact textarea");
       if (!input) return;
-      playCue("open");
+      playCue("navigate");
       programmaticScrollUntilRef.current = performance.now() + 450;
       input.scrollIntoView({ behavior: "smooth", block: "center" });
       window.setTimeout(() => {
@@ -953,6 +955,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       const vx = docPoint.x - window.scrollX;
       const vy = docPoint.y - window.scrollY;
       setDusts((prev) => [...prev.slice(-4), { id, x: vx, y: vy }]);
+      emitBackdropRipple(vx, vy, 145, 3);
       window.setTimeout(() => {
         setDusts((prev) => prev.filter((d) => d.id !== id));
       }, 300);
@@ -1156,6 +1159,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
             ensureRunStarted();
             setBugsFixed((b) => b + 1);
             setScore((s) => s + 200);
+            emitBackdropRipple(bx - window.scrollX, by - window.scrollY, 190, 4);
             playCue("success");
             spawnPop(bx, by - 22, "BUG FIXED +200");
             if (manualRef.current.active) {
@@ -1189,6 +1193,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           setSummaryOpen(true);
           setScore((s) => s + 500);
           setConfettiBurst((b) => (b ?? 0) + 1);
+          emitBackdropRipple(fx - window.scrollX, fy - window.scrollY, 260, 5);
           playCue("success");
           spawnPop(fx - 12, fy - 46, "STAGE CLEAR +500");
 

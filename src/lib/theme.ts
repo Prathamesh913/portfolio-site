@@ -28,13 +28,22 @@ export function applyTheme(theme: Theme): void {
   // Bridge the full-page variable swap with a cross-fade; fall back to an
   // instant swap when View Transitions are unsupported or motion is reduced.
   const vt = (
-    document as Document & { startViewTransition?: (update: () => void) => void }
+    document as Document & {
+      startViewTransition?: (update: () => void) => {
+        finished?: Promise<unknown>;
+        ready?: Promise<unknown>;
+      } | undefined;
+    }
   ).startViewTransition;
   const reduced =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!reduced && typeof vt === "function") {
-    vt.call(document, swap);
+    const transition = vt.call(document, swap);
+    // A second toggle (or a resize) aborts the previous transition. That is
+    // expected, not an error — consume the rejection so the console stays clean.
+    transition?.finished?.catch(() => undefined);
+    transition?.ready?.catch(() => undefined);
   } else {
     swap();
   }

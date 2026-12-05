@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { play } from "cuelume";
 import { SoundToggle } from "./SoundToggle";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -161,7 +162,13 @@ export function SiteHeader({
       </a>
       <div className="site-header__group" ref={groupRef}>
         {children && (
-          <nav className="site-nav" aria-label={navLabel} data-cuelume-navigate>
+          <nav
+            className="site-nav"
+            aria-label={navLabel}
+            onClick={(e) => {
+              if ((e.target as Element | null)?.closest("a, button")) play("ready");
+            }}
+          >
             {children}
           </nav>
         )}
@@ -186,8 +193,10 @@ export function SiteHeader({
                 className="nav-menu-panel"
                 id={menuId}
                 aria-label={navLabel}
-                onClick={() => setOpen(false)}
-                data-cuelume-navigate
+                onClick={(e) => {
+                  if ((e.target as Element | null)?.closest("a, button")) play("ready");
+                  setOpen(false);
+                }}
               >
                 {children}
               </nav>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { play } from "cuelume";
 import { experience, type ExperienceItem } from "../data/profile";
 
 type ExperienceRecord = ExperienceItem & {
@@ -193,7 +194,7 @@ function ExperienceMemoModal({
           <button
             type="button"
             className="exp-memo-sheet__close"
-            data-cuelume-close
+            data-cuelume-navigate
             onClick={requestClose}
             aria-label="Close work brief"
           >
@@ -247,8 +248,10 @@ function ExperienceMemoModal({
           <button
             type="button"
             className="exp-memo-navbtn"
-            data-cuelume-navigate
-            onClick={() => navigate(prevIdx, "prev")}
+            onClick={() => {
+              play("ready");
+              navigate(prevIdx, "prev");
+            }}
             aria-label={`Previous dossier: ${records[prevIdx].org}`}
           >
             ← {records[prevIdx].shortOrg}
@@ -256,8 +259,10 @@ function ExperienceMemoModal({
           <button
             type="button"
             className="exp-memo-navbtn"
-            data-cuelume-navigate
-            onClick={() => navigate(nextIdx, "next")}
+            onClick={() => {
+              play("ready");
+              navigate(nextIdx, "next");
+            }}
             aria-label={`Next dossier: ${records[nextIdx].org}`}
           >
             {records[nextIdx].shortOrg} →
@@ -301,7 +306,7 @@ export function ExperienceSection() {
             id={`exp-sleeve-${item.index}`}
             type="button"
             className="exp-sleeve"
-            data-cuelume-open
+            data-cuelume-navigate
             onClick={() => openModal(item.index)}
             aria-haspopup="dialog"
             aria-label={`${item.org} — ${item.role} (${item.period}). ${item.summaryLine} Open work brief`}
