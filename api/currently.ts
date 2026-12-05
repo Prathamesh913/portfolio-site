@@ -243,14 +243,18 @@ async function getWatching(): Promise<{ data: Watching; live: boolean; debug: Tr
 // authorizes. A `reauth_required` error means: re-run the auth step in the
 // setup notes to mint a fresh refresh token.
 //
-// Development-Mode apps also have a per-account quota: endpoints answer
-// 429 { reason: "QUOTA_EXCEEDED" } with a Retry-After of hours. Retrying
-// through that window only burns calls, so a warm instance remembers the
-// cooldown and serves the snapshot fallback without touching Spotify until
-// it passes. Access tokens are likewise reused until shortly before expiry
-// instead of minting one per request.
+// Development-Mode apps also have a per-account quota: the player endpoints
+// answer 429 { reason: "QUOTA_EXCEEDED" } with a Retry-After of hours. The
+// quota observed in production sits on recently-played / me, while
+// currently-playing keeps answering — so the cooldown gates only the
+// recently-played call (whose result is cached in memory for 30 minutes),
+// never the playing-now check. Access tokens are likewise reused until
+// shortly before expiry instead of minting one per request.
 let spotifyTokenCache: { token: string; expiresAt: number } | null = null;
 let spotifyBackoffUntil = 0;
+let spotifyRecentCache: { data: Exclude<Listening, null>; expiresAt: number } | null = null;
+
+const RECENT_TTL_MS = 30 * 60_000;
 
 function spotifyRetryAfterMs(res: Response): number {
   const raw = res.headers.get("retry-after");
@@ -266,7 +270,7 @@ function spotifyRetryAfterMs(res: Response): number {
 function spotifyBackoff(res: Response): void {
   spotifyBackoffUntil = Date.now() + spotifyRetryAfterMs(res);
   console.warn(
-    `[spotify] quota/rate limited — backing off for ${Math.round(
+    `[spotify] quota/rate limited — backing off recently-played for ${Math.round(
       (spotifyBackoffUntil - Date.now()) / 1000
     )}s`
   );
@@ -282,7 +286,6 @@ async function getListening(): Promise<{
   const secret = process.env.SPOTIFY_CLIENT_SECRET;
   const refresh = process.env.SPOTIFY_REFRESH_TOKEN;
   if (!id || !secret || !refresh) return { data: null, live: false };
-  if (Date.now() < spotifyBackoffUntil) return { data: null, live: false, quota: true };
   try {
     let accessToken: string | undefined;
     if (spotifyTokenCache && spotifyTokenCache.expiresAt > Date.now() + 60_000) {
@@ -345,6 +348,14 @@ async function getListening(): Promise<{
         };
       }
     }
+
+    // Nothing playing: last-played lives behind the quota'd endpoint, so
+    // serve the warm-instance cache and respect the cooldown before asking.
+    if (spotifyRecentCache && spotifyRecentCache.expiresAt > Date.now()) {
+      return { data: spotifyRecentCache.data, live: true };
+    }
+    if (Date.now() < spotifyBackoffUntil) return { data: null, live: false, quota: true };
+
     const recentRes = await fetch("https://api.spotify.com/v1/me/player/recently-played?limit=1", {
       headers: auth,
       signal: withTimeout(),
@@ -360,18 +371,17 @@ async function getListening(): Promise<{
     >;
     const track = entry?.track;
     if (!track) return { data: null, live: false };
-    return {
-      data: {
-        track: track.name,
-        artist: (track.artists ?? []).map((a: any) => a.name).join(", "),
-        album: track.album?.name,
-        albumArt: track.album?.images?.[0]?.url,
-        url: track.external_urls?.spotify,
-        isPlaying: false,
-        playedAt: entry.played_at,
-      },
-      live: true,
+    const data: Exclude<Listening, null> = {
+      track: track.name,
+      artist: (track.artists ?? []).map((a: any) => a.name).join(", "),
+      album: track.album?.name,
+      albumArt: track.album?.images?.[0]?.url,
+      url: track.external_urls?.spotify,
+      isPlaying: false,
+      playedAt: entry.played_at,
     };
+    spotifyRecentCache = { data, expiresAt: Date.now() + RECENT_TTL_MS };
+    return { data, live: true };
   } catch {
     return { data: null, live: false };
   }
