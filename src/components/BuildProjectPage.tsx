@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { BuildProject } from "../data/types";
 import { GoToTop, ScrollProgress, SiteHeader } from "./SiteHeader";
+import { localizedStatus, translate, useLang } from "../lib/i18n";
 
 /**
  * Detail view for Playground (build) projects, reached at #/work/<slug> —
@@ -8,10 +9,11 @@ import { GoToTop, ScrollProgress, SiteHeader } from "./SiteHeader";
  * the header, above the fold.
  */
 export function BuildProjectPage({ project }: { project: BuildProject }) {
+  const lang = useLang();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const hasFacts =
-    project.technologies.length > 0 || project.version || project.year;
+  const hasFacts = Boolean(project.version);
   const primaryHref = project.liveUrl ?? project.marketplaceUrl;
+  const statusText = localizedStatus(lang, project.statusLabel);
 
   useEffect(() => {
     document.title = `${project.title} — Prathamesh`;
@@ -23,27 +25,26 @@ export function BuildProjectPage({ project }: { project: BuildProject }) {
     <div className="site-shell cs-page">
       <ScrollProgress />
       <GoToTop />
-      <a className="skip-link" href="#cs-overview">Skip to overview</a>
 
       <SiteHeader
         wordmarkHref="#/"
-        wordmarkLabel="Back to Prathamesh home"
+        wordmarkLabel={translate(lang, "aria.homeBack")}
         wordmarkText={<>← prathamesh</>}
-        navLabel="Secondary navigation"
+        navLabel={translate(lang, "nav.secondary")}
       >
         {project.marketplaceUrl && (
-          <a href={project.marketplaceUrl} target="_blank" rel="noreferrer" aria-label={`View ${project.title} on the Omarchy marketplace (opens in new tab)`}>marketplace ↗</a>
+          <a href={project.marketplaceUrl} target="_blank" rel="noreferrer" aria-label={`${translate(lang, "case.marketplaceAria", { title: project.title })} ${translate(lang, "card.openTab")}`}>marketplace ↗</a>
         )}
       </SiteHeader>
 
       <main id="main-content" className="cs">
         <header className="cs-header section-frame">
-          <p className="cs-kicker">Playground</p>
+          <p className="cs-kicker">{translate(lang, "work.playground")}</p>
           <h1 ref={headingRef} tabIndex={-1}>{project.title}</h1>
           <p className="cs-meta">
-            Independent{project.year ? ` · ${project.year}` : ""}
+            {translate(lang, "card.independent")}{project.year ? ` · ${project.year}` : ""}
           </p>
-          <p className="cs-status"><span className="status-chip">{project.statusLabel}</span></p>
+          {statusText && <p className="cs-status"><span className="status-chip">{statusText}</span></p>}
           <p className="cs-summary">{project.tagline ?? project.cardSummary ?? project.description}</p>
           {(primaryHref || project.repositoryUrl) && (
             <p className="cs-extlinks">
@@ -54,30 +55,27 @@ export function BuildProjectPage({ project }: { project: BuildProject }) {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {project.liveUrl ? "Visit live" : "View marketplace"} <span aria-hidden="true">↗</span>
-                  <span className="sr-only">: {project.title} (opens in a new tab)</span>
+                  {project.liveUrl ? translate(lang, "build.visitLive") : translate(lang, "card.viewMarketplace")} <span aria-hidden="true">↗</span>
+                  <span className="sr-only">: {project.title} {translate(lang, "card.openTab")}</span>
                 </a>
               )}
               {project.repositoryUrl && (
                 <a className="cs-extlink" href={project.repositoryUrl} target="_blank" rel="noreferrer">
-                  GitHub <span aria-hidden="true">↗</span>
-                  <span className="sr-only">: {project.title} repository (opens in a new tab)</span>
+                  {translate(lang, "card.github")} <span aria-hidden="true">↗</span>
+                  <span className="sr-only">: {project.title} {translate(lang, "card.openTab")}</span>
                 </a>
               )}
             </p>
           )}
           {hasFacts && (
             <dl className="cs-facts">
-              {project.version && <div><dt>Version</dt><dd>{project.version}</dd></div>}
-              {project.technologies.length > 0 && (
-                <div><dt>Built with</dt><dd>{project.technologies.join(" · ")}</dd></div>
-              )}
+              {project.version && <div><dt>{translate(lang, "build.version")}</dt><dd>{project.version}</dd></div>}
             </dl>
           )}
         </header>
 
         <section className="cs-section section-frame" id="cs-overview" tabIndex={-1}>
-          <h2>Overview</h2>
+          <h2>{translate(lang, "case.overview")}</h2>
           <p>{project.description}</p>
         </section>
 
@@ -115,12 +113,12 @@ export function BuildProjectPage({ project }: { project: BuildProject }) {
 
         <footer className="site-footer section-frame">
           <p>
-            <a href="#/">← back to work</a>
+            <a href="#/">← {translate(lang, "case.back")}</a>
             {primaryHref && (
               <>
                 {" · "}
                 <a href={primaryHref} target="_blank" rel="noreferrer">
-                  {project.liveUrl ? "visit live ↗" : "view marketplace ↗"}
+                  {project.liveUrl ? `${translate(lang, "build.visitLiveLower")} ↗` : `${translate(lang, "build.viewMarketplaceLower")} ↗`}
                 </a>
               </>
             )}

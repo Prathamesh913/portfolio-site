@@ -23,6 +23,13 @@ import { ScrollJumper } from "./components/ScrollJumper";
 import { useInViewOnce } from "./lib/useInViewOnce";
 import { SkeletonUntilView } from "./lib/skullet";
 import { useKeyboardShortcuts } from "./lib/useKeyboardShortcuts";
+import { localizedStatus, translate, useLang, type Lang } from "./lib/i18n";
+import {
+  galleryTypeLabel,
+  localizeBlog,
+  localizeCaseStudy,
+  localizeGalleryItem,
+} from "./data/localized";
 
 const GITHUB_URL = "https://github.com/Prathamesh913";
 
@@ -89,8 +96,9 @@ function LocalClock() {
     );
     return () => clearInterval(id);
   }, []);
+  const lang = useLang();
   return (
-    <span className="footer-clock" title="My local time (IST)">
+    <span className="footer-clock" title={translate(lang, "footer.clockTitle")}>
       IST {time}
     </span>
   );
@@ -107,6 +115,7 @@ function formatBlogDate(iso: string): string {
 }
 
 function BlogCard({ post }: { post: BlogPost }) {
+  const lang = useLang();
   return (
     <article className="coll-card" role="listitem">
       {post.image && (
@@ -123,33 +132,34 @@ function BlogCard({ post }: { post: BlogPost }) {
       </p>
       <p className="coll-links">
         <a href={post.url} target="_blank" rel="noreferrer">
-          Read on Medium ↗<span className="sr-only">: {post.title} (opens in a new tab)</span>
+          {translate(lang, "blog.readMedium")} ↗<span className="sr-only">: {post.title} {translate(lang, "card.openTab")}</span>
         </a>
       </p>
     </article>
   );
 }
 
-function galleryMeta(item: GalleryItem): string {
-  return [item.type, item.device].filter((part): part is string => !!part).join(" · ");
+function galleryMeta(item: GalleryItem, lang: Lang): string {
+  return [galleryTypeLabel(lang, item.type), item.device].filter((part): part is string => !!part).join(" · ");
 }
 
 function GallerySection() {
+  const lang = useLang();
   const galleryEntries = galleryItems.map((item) => ({
     src: item.image.src,
     alt: item.image.alt,
     w: item.image.w,
     h: item.image.h,
     title: item.title,
-    meta: galleryMeta(item),
+    meta: galleryMeta(localizeGalleryItem(lang, item), lang),
     description: item.description,
   }));
   const lightbox = useImageLightbox("gallery-thumb");
 
   return (
     <div>
-      <p className="gallery-note">Select any image for a larger view.</p>
-      <div className="gallery-strip" role="list" tabIndex={0} aria-label={`Gallery: scrollable list, ${galleryItems.length} UI screenshots`}>
+      <p className="gallery-note">{translate(lang, "gallery.note")}</p>
+      <div className="gallery-strip" role="list" tabIndex={0} aria-label={translate(lang, "gallery.stripAria", { n: galleryItems.length })}>
         {galleryItems.map((item, i) => (
           <figure className="gallery-card" role="listitem" key={item.id}>
             <button
@@ -157,7 +167,7 @@ function GallerySection() {
               id={`gallery-thumb-${i}`}
               className="gallery-thumb"
               aria-haspopup="dialog"
-              aria-label={`Open larger view: ${item.title}`}
+              aria-label={translate(lang, "gallery.openAria", { title: item.title })}
               data-cuelume-navigate
               onClick={() => lightbox.open(i)}
             >
@@ -172,7 +182,7 @@ function GallerySection() {
             </button>
             <figcaption>
               <span className="gallery-title">{item.title}</span>
-              <span className="gallery-meta">{galleryMeta(item)}</span>
+              <span className="gallery-meta">{galleryMeta(item, lang)}</span>
             </figcaption>
           </figure>
         ))}
@@ -190,6 +200,7 @@ function GallerySection() {
 }
 
 function App() {
+  const lang = useLang();
   const [booted, setBooted] = useState(() => {
     try { return sessionStorage.getItem("portfolio-booted") !== "1"; }
     catch { return true; }
@@ -203,7 +214,8 @@ function App() {
   // later, and returns an unbind for StrictMode's double-mount.
   useEffect(() => bind(), []);
 
-  const caseProjects = CASE_ORDER.map((slug) => caseStudies[slug]).filter((c): c is CaseStudy => !!c);
+  const caseProjects = CASE_ORDER.map((slug) => caseStudies[slug]).filter((c): c is CaseStudy => !!c).map((c) => localizeCaseStudy(lang, c));
+  const localizedPosts = blogPosts.map((post) => localizeBlog(lang, post));
   const toolProjects = buildProjects;
   // Contact row: GitHub first, then whatever social/resume links have URLs.
   const contactLinks = [
@@ -303,7 +315,7 @@ function App() {
     return (
       <>
         {booted && <InitialLoader onDone={handleBootDone} />}
-        <CaseStudyPage key={caseSlug} data={caseStudies[caseSlug]} />
+        <CaseStudyPage key={`${caseSlug}-${lang}`} data={localizeCaseStudy(lang, caseStudies[caseSlug])} />
       </>
     );
   }
@@ -324,53 +336,53 @@ function App() {
         <ScrollProgress />
         <GoToTop />
         <ScrollJumper ready={!booted} />
-        <a className="skip-link" href="#work">Skip to work</a>
 
         <SiteHeader
           wordmarkHref="#top"
-          wordmarkLabel="Prathamesh home"
+          wordmarkLabel={translate(lang, "aria.home")}
           wordmarkText="prathamesh"
-          navLabel="Primary navigation"
+          navLabel={translate(lang, "nav.primary")}
         >
-          <a href="#work" className={activeSection === "work" ? "is-active" : ""} data-shortcut="w" aria-keyshortcuts="w">work</a>
-          <a href="#archive" className={activeSection === "archive" ? "is-active" : ""} data-shortcut="a" aria-keyshortcuts="a">archive</a>
-          <a href="#experience" className={activeSection === "experience" ? "is-active" : ""} data-shortcut="e" aria-keyshortcuts="e">experience</a>
-          <a href="#/outside">outside</a>
-          <a href="#contact" className={activeSection === "contact" ? "is-active" : ""} data-shortcut="c" aria-keyshortcuts="c">contact</a>
+          <a href="#work" className={activeSection === "work" ? "is-active" : ""} data-shortcut="w" aria-keyshortcuts="w">{translate(lang, "nav.work")}</a>
+          <a href="#archive" className={activeSection === "archive" ? "is-active" : ""} data-shortcut="a" aria-keyshortcuts="a">{translate(lang, "nav.archive")}</a>
+          <a href="#experience" className={activeSection === "experience" ? "is-active" : ""} data-shortcut="e" aria-keyshortcuts="e">{translate(lang, "nav.experience")}</a>
+          <span className="site-nav__sep" aria-hidden="true" />
+          <a href="#/outside" data-shortcut="o" aria-keyshortcuts="o">{translate(lang, "nav.outside")}</a>
+          <a href="#contact" className={activeSection === "contact" ? "is-active" : ""} data-shortcut="c" aria-keyshortcuts="c">{translate(lang, "nav.contact")}</a>
         </SiteHeader>
 
         <main id="main-content">
           <section className="intro section-frame" id="top">
             <h1>Prathamesh Jadhav</h1>
-            <p>I design interfaces for operational software and build small tools.</p>
+            <p>{translate(lang, "intro.tagline")}</p>
           </section>
 
           <CurrentlySection />
 
           <GithubActivity />
 
-          <section className={`work section-frame ${revealWork.revealClass}`} ref={revealWork.ref} id="work" aria-label="Work">
-            <h2>Work <span className="section-count">{caseProjects.length} case studies · {toolProjects.length} tools</span></h2>
-            <p className="work-index-note">Shipped products, client work, and independent explorations.</p>
+          <section className={`work section-frame ${revealWork.revealClass}`} ref={revealWork.ref} id="work" aria-label={translate(lang, "work.heading")}>
+            <h2>{translate(lang, "work.heading")} <span className="section-count">{translate(lang, "work.count", { cases: caseProjects.length, tools: toolProjects.length })}</span></h2>
+            <p className="work-index-note">{translate(lang, "work.note")}</p>
 
-            <div className="collections-strip" role="list" tabIndex={0} aria-label={`Case studies: scrollable list, ${caseProjects.length} projects`}>
+            <div className="collections-strip" role="list" tabIndex={0} aria-label={translate(lang, "work.stripAria", { n: caseProjects.length })}>
               {caseProjects.map((cs) => {
                 const preview = cs.galleries[0]?.screens[0];
                 const isExploration = cs.kind === "exploration";
-                const context = isExploration ? "Independent" : cs.company;
-                const kindLabel = isExploration ? "exploration" : "case study";
-                const actionLabel = isExploration ? "View exploration" : "Read case study";
+                const context = isExploration ? translate(lang, "card.independent") : cs.company;
+                const kindLabel = isExploration ? translate(lang, "card.exploration") : translate(lang, "card.caseStudy");
+                const actionLabel = isExploration ? translate(lang, "card.viewExploration") : translate(lang, "card.readCaseStudy");
                 const href = `#/work/${cs.slug}`;
                 return (
                   <article className="coll-card coll-card--project" role="listitem" key={cs.slug} id={cs.slug}>
                     {preview && (
-                      <a className="coll-media coll-media--link" href={href} aria-label={`Open ${cs.title} ${kindLabel}`}>
+                      <a className="coll-media coll-media--link" href={href} aria-label={translate(lang, "card.openProject", { title: cs.title, kind: kindLabel })}>
                         <img className="coll-cover coll-project-cover" src={preview.src} alt="" loading="lazy" decoding="async" width={preview.w} height={preview.h} />
                         <span className="coll-media__cta" aria-hidden="true">View <span className="coll-link__arrow">→</span></span>
                       </a>
                     )}
                     <h3 className="coll-title"><a className="work-title-link" href={href}>{cs.title}</a></h3>
-                    <p className="coll-meta">{context} · {cs.year} · {cs.status}</p>
+                    <p className="coll-meta">{context} · {cs.year} · {localizedStatus(lang, cs.status)}</p>
                     <p className="coll-desc">{cs.cardSummary ?? cs.summary}</p>
                     <p className="coll-links">
                       <a className="coll-link coll-link--primary" href={href}>
@@ -378,7 +390,7 @@ function App() {
                       </a>
                       {cs.marketplaceUrl && (
                         <a href={cs.marketplaceUrl} target="_blank" rel="noreferrer">
-                          Marketplace ↗<span className="sr-only">: {cs.title} on the Omarchy marketplace (opens in a new tab)</span>
+                          {translate(lang, "card.marketplace")} ↗<span className="sr-only">: {cs.title} {translate(lang, "card.openTab")}</span>
                         </a>
                       )}
                     </p>
@@ -387,22 +399,22 @@ function App() {
               })}
             </div>
 
-            <h3 className="work-group-label">Playground</h3>
-            <div className="collections-strip" role="list" tabIndex={0} aria-label={`Playground: scrollable list, ${toolProjects.length} tools`}>
+            <h3 className="work-group-label">{translate(lang, "work.playground")}</h3>
+            <div className="collections-strip" role="list" tabIndex={0} aria-label={translate(lang, "work.playgroundAria", { n: toolProjects.length })}>
               {toolProjects.map((project) => {
                 const primaryHref = project.liveUrl ?? project.marketplaceUrl;
-                const primaryLabel = project.liveUrl ? "Visit" : "View marketplace";
+                const primaryLabel = project.liveUrl ? translate(lang, "card.visit") : translate(lang, "card.viewMarketplace");
                 const primaryArrow = project.liveUrl ? "↗" : "→";
                 const secondary = [
                   project.repositoryUrl && {
                     href: project.repositoryUrl,
-                    label: "GitHub",
+                    label: translate(lang, "card.github"),
                     note: `${project.title} repository`,
                   },
                   project.marketplaceUrl &&
                   project.marketplaceUrl !== primaryHref && {
                     href: project.marketplaceUrl,
-                    label: "Marketplace",
+                    label: translate(lang, "card.marketplace"),
                     note: `${project.title} on the Omarchy marketplace`,
                   },
                 ].filter((link): link is { href: string; label: string; note: string } => !!link);
@@ -415,7 +427,7 @@ function App() {
                     )}
                     <h3 className="coll-title"><a className="work-title-link" href={`#/work/${project.slug}`}>{project.title}</a></h3>
                     <p className="coll-meta">
-                      Independent{isNonEmpty(project.year) ? ` · ${project.year}` : ""} · {project.statusLabel}
+                      {translate(lang, "card.independent")}{isNonEmpty(project.year) ? ` · ${project.year}` : ""} · {localizedStatus(lang, project.statusLabel)}
                     </p>
                     <p className="coll-desc">{project.cardSummary ?? project.tagline ?? project.description}</p>
                     {(primaryHref || secondary.length > 0) && (
@@ -423,12 +435,12 @@ function App() {
                         {primaryHref && (
                           <a className="coll-link coll-link--primary" href={primaryHref} target="_blank" rel="noreferrer">
                             {primaryLabel}<span className="coll-link__arrow" aria-hidden="true">{primaryArrow}</span>
-                            <span className="sr-only"> (opens in a new tab)</span>
+                            <span className="sr-only"> {translate(lang, "card.openTab")}</span>
                           </a>
                         )}
                         {secondary.map((link) => (
                           <a key={link.label} href={link.href} target="_blank" rel="noreferrer">
-                            {link.label} ↗<span className="sr-only">: {link.note} (opens in a new tab)</span>
+                            {link.label} ↗<span className="sr-only">: {link.note} {translate(lang, "card.openTab")}</span>
                           </a>
                         ))}
                       </p>
@@ -439,12 +451,12 @@ function App() {
             </div>
           </section>
 
-          <section className={`collections section-frame ${revealArchive.revealClass}`} ref={revealArchive.ref} id="archive" aria-label="Archive">
+          <section className={`collections section-frame ${revealArchive.revealClass}`} ref={revealArchive.ref} id="archive" aria-label={translate(lang, "archive.heading")}>
             <div className="collections-head">
-              <h2>Archive <span className="section-count">{galleryItems.length} images · {blogPosts.length} posts</span></h2>
-              <div className="collections-toggle" role="group" aria-label="Switch between gallery and blogs">
-                <button type="button" aria-pressed={archiveView === "gallery"} data-cuelume-select onClick={() => toggleArchiveView("gallery")}>Gallery</button>
-                <button type="button" aria-pressed={archiveView === "blogs"} data-cuelume-select onClick={() => toggleArchiveView("blogs")}>Blogs</button>
+              <h2>{translate(lang, "archive.heading")} <span className="section-count">{translate(lang, "archive.count", { n: galleryItems.length, m: blogPosts.length })}</span></h2>
+              <div className="collections-toggle" role="group" aria-label={translate(lang, "archive.switchAria")}>
+                <button type="button" aria-pressed={archiveView === "gallery"} data-cuelume-select onClick={() => toggleArchiveView("gallery")}>{translate(lang, "archive.gallery")}</button>
+                <button type="button" aria-pressed={archiveView === "blogs"} data-cuelume-select onClick={() => toggleArchiveView("blogs")}>{translate(lang, "archive.blogs")}</button>
               </div>
             </div>
 
@@ -455,16 +467,16 @@ function App() {
             ) : (
               <div className="archive-panel" key="blogs">
                 {(() => {
-                  const seriesPosts = blogPosts.filter((p) => p.series === "enterprise-ux").sort((a, b) => (a.seriesOrder ?? 0) - (b.seriesOrder ?? 0));
-                  const standalonePosts = blogPosts.filter((p) => !p.series).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+                  const seriesPosts = localizedPosts.filter((p) => p.series === "enterprise-ux").sort((a, b) => (a.seriesOrder ?? 0) - (b.seriesOrder ?? 0));
+                  const standalonePosts = localizedPosts.filter((p) => !p.series).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
                   return (
                     <>
-                      <h3 className="blog-series-label">{blogSeries["enterprise-ux"]}<span> · series · {seriesPosts.length} parts</span></h3>
-                      <div className="collections-strip" role="list" tabIndex={0} aria-label={`Enterprise UX series: scrollable list, ${seriesPosts.length} articles`}>
+                      <h3 className="blog-series-label">{blogSeries["enterprise-ux"]}<span> · {translate(lang, "archive.seriesMeta", { n: seriesPosts.length })}</span></h3>
+                      <div className="collections-strip" role="list" tabIndex={0} aria-label={translate(lang, "archive.enterpriseAria", { n: seriesPosts.length })}>
                         {seriesPosts.map((post) => <BlogCard key={post.slug} post={post} />)}
                       </div>
-                      <h3 className="blog-series-label">Articles<span> · {standalonePosts.length}</span></h3>
-                      <div className="collections-strip" role="list" tabIndex={0} aria-label={`Articles: scrollable list, ${standalonePosts.length} articles`}>
+                      <h3 className="blog-series-label">{translate(lang, "archive.articles")}<span> · {standalonePosts.length}</span></h3>
+                      <div className="collections-strip" role="list" tabIndex={0} aria-label={translate(lang, "archive.articlesAria", { n: standalonePosts.length })}>
                         {standalonePosts.map((post) => <BlogCard key={post.slug} post={post} />)}
                       </div>
                     </>
@@ -476,21 +488,21 @@ function App() {
 
           <div id="experience" className="experience-anchor" aria-hidden="true" />
 
-          <section className={`experience section-frame ${revealExperience.revealClass}`} ref={revealExperience.ref} aria-label="Experience">
-            <h2>Experience</h2>
+          <section className={`experience section-frame ${revealExperience.revealClass}`} ref={revealExperience.ref} aria-label={translate(lang, "experience.heading")}>
+            <h2>{translate(lang, "experience.heading")}</h2>
             {/* Below-fold static list: measured skeleton until first view. */}
-            <SkeletonUntilView id="experience" label="Loading experience">
+            <SkeletonUntilView id="experience" label={`${translate(lang, "aria.loading")} ${translate(lang, "experience.heading")}`}>
               <ExperienceSection />
             </SkeletonUntilView>
           </section>
 
-          <section className={`skills section-frame ${revealSkills.revealClass}`} ref={revealSkills.ref} aria-label="Skills">
-            <h2>Skills</h2>
+          <section className={`skills section-frame ${revealSkills.revealClass}`} ref={revealSkills.ref} aria-label={translate(lang, "skills.heading")}>
+            <h2>{translate(lang, "skills.heading")}</h2>
             <SkillsSection />
           </section>
 
-          <section className="toolkit section-frame" aria-label="Current toolkit">
-            <h2>Toolkit</h2>
+          <section className="toolkit section-frame" aria-label={translate(lang, "toolkit.aria")}>
+            <h2>{translate(lang, "toolkit.heading")}</h2>
             <ToolkitSection />
           </section>
 
@@ -498,31 +510,31 @@ function App() {
             <HireForm />
 
             <div className="contact-links">
-              <h3 className="contact-links__title">reach out to me at</h3>
+              <h3 className="contact-links__title">{translate(lang, "contact.reachTitle")}</h3>
               <div className="skill-chips">
                 {contactLinks.map((link) => (
                   <a className="skill-chip" href={link.href} target="_blank" rel="noreferrer" key={link.label} data-cuelume-tap>
                     <span className="skill-chip__icon" aria-hidden="true"><SocialIcon name={link.label} /></span>
                     {link.label}
-                    <span className="sr-only">: {link.note} (opens in a new tab)</span>
+                    <span className="sr-only">: {link.note} {translate(lang, "card.openTab")}</span>
                   </a>
                 ))}
               </div>
             </div>
 
             <p className="footer-meta">
-              <LocalClock /> · <span className="footer-keys">t theme · w/a/e/c sections · ← → images</span>
+              <LocalClock /> · <span className="footer-keys">{translate(lang, "footer.keys")}</span>
             </p>
             <p className="footer-meta">
-              © 2026 Prathamesh · <a href="#top">top ↑</a> ·{" "}
-              <a href="#/system">the system</a> ·{" "}
+              © 2026 Prathamesh · <a href="#top">{translate(lang, "footer.top")} ↑</a> ·{" "}
+              <a href="#/system">{translate(lang, "footer.system")}</a> ·{" "}
               <button
                 type="button"
                 className="footer-play"
                 data-cuelume-tap
                 onClick={() => window.dispatchEvent(new CustomEvent("portfolio:play-game"))}
               >
-                play mini-game
+                {translate(lang, "footer.play")}
               </button>
             </p>
           </footer>

@@ -10,6 +10,8 @@ no context from the audit can apply them verbatim.
 | 003 | Rewrite CRT power as interruptible transitions with a composite-only line flash | MEDIUM | DONE |
 | 004 | Slow the boot sequence so it reads as a first-run, not a flash | MEDIUM | DONE |
 | 005 | Experience accordion: layout + motion polish | MEDIUM | DONE |
+| 006 | Inspiration implementation stages | — | TODO |
+| 007 | Anchor the Preferences panel entry to its trigger and exit symmetrically | MEDIUM | DONE |
 
 ## Execution order
 
@@ -21,6 +23,10 @@ no context from the audit can apply them verbatim.
 5. **005** — independent (CSS only, no JS/markup). Touches the `.exp-*` block,
    row-entrance rules, and the mobile media query. Re-run feel check before merging
    002 (both touch index.css near different lines) — no textual conflict expected.
+6. **007** — independent; touches `src/components/Preferences.tsx` (open/close
+   state machine) and the `.pref-panel` block in `src/index.css`. No overlap with
+   002/005's CSS regions. Run its slow-motion feel check (10% playback) before
+   calling it done.
 
 ## Notes
 

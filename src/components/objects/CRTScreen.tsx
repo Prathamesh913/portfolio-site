@@ -16,6 +16,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useInViewOnce } from "../../lib/useInViewOnce";
+import { translate, useLang } from "../../lib/i18n";
 
 // Matches the shutdown choreography: 200ms squeeze + 240ms line hold, fade lands at 400ms.
 const COLLAPSE_MS = 400;
@@ -29,6 +30,7 @@ export function CRTScreen({
   title: string;
   live: boolean;
 }) {
+  const lang = useLang();
   const [failed, setFailed] = useState(false);
   const [userOff, setUserOff] = useState(false);
   const [shutting, setShutting] = useState(false);
@@ -111,9 +113,9 @@ export function CRTScreen({
         <button
           className="crt__panel-button"
           type="button"
-          aria-label={userOff ? "Turn television on" : "Turn television off"}
+          aria-label={translate(lang, userOff ? "objects.tvOn" : "objects.tvOff")}
           aria-pressed={!userOff}
-          title={userOff ? "Turn on" : "Turn off"}
+          title={translate(lang, userOff ? "objects.tvOnShort" : "objects.tvOffShort")}
           onClick={togglePower}
         />
       </span>

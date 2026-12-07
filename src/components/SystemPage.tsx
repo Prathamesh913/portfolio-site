@@ -10,8 +10,11 @@ import {
   typeRamp,
 } from "../data/system";
 import { contrastRatio, gradeContrast } from "../lib/color";
-import { applyTheme, type Theme } from "../lib/theme";
+import { applyThemePref, type Theme } from "../lib/theme";
 import { SkillIcon } from "./SkillIcons";
+import { translate, useLang, type Lang } from "../lib/i18n";
+import { effectiveReducedMotion } from "../lib/preferences";
+import { localizedSystem } from "../data/localized/misc";
 import { SiteHeader } from "./SiteHeader";
 
 const ALL_TOKENS = [
@@ -65,7 +68,7 @@ function useLiveTokens(): Record<string, string> {
     const observer = new MutationObserver(schedule);
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme"],
+      attributeFilter: ["data-theme", "data-contrast"],
     });
     window.addEventListener("theme-changed", schedule);
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -97,14 +100,16 @@ function useCurrentTheme(): Theme {
 }
 
 function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(
-    () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
-  );
+  const [reduced, setReduced] = useState(() => effectiveReducedMotion());
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onChange = () => setReduced(mq.matches);
+    const onChange = () => setReduced(effectiveReducedMotion());
     mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    window.addEventListener("motion-pref-changed", onChange);
+    return () => {
+      mq.removeEventListener("change", onChange);
+      window.removeEventListener("motion-pref-changed", onChange);
+    };
   }, []);
   return reduced;
 }
@@ -116,7 +121,7 @@ function gradeClass(grade: string): string {
   return "is-fail";
 }
 
-function TypeSpecimen({ step }: { step: (typeof typeRamp)[number] }) {
+function TypeSpecimen({ step, usageLabel }: { step: (typeof typeRamp)[number]; usageLabel?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [measured, setMeasured] = useState<string | null>(null);
 
@@ -138,7 +143,7 @@ function TypeSpecimen({ step }: { step: (typeof typeRamp)[number] }) {
           {step.size}
           {measured ? ` · ${measured}` : ""}
         </span>
-        <span className="sys-type-usage">{step.usage}</span>
+        <span className="sys-type-usage">{usageLabel ?? step.usage}</span>
       </div>
       <span
         ref={ref}
@@ -157,8 +162,24 @@ function TypeSpecimen({ step }: { step: (typeof typeRamp)[number] }) {
   );
 }
 
+const TOC_KEYS: Record<string, string> = {
+  "sys-color": "sys.color",
+  "sys-type": "sys.type",
+  "sys-space": "sys.space",
+  "sys-motion": "sys.motion",
+  "sys-components": "sys.components",
+  "sys-accessibility": "sys.accessibility",
+  "sys-notes": "sys.notes",
+};
+
+const GROUP_KEYS = ["sys.gSurfaces", "sys.gText", "sys.gBrand", "sys.gShape"] as const;
+
 export function SystemPage() {
+  const lang = useLang();
+  const desc = localizedSystem[lang];
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const tocRef = useRef<HTMLElement>(null);
+  const [activeSection, setActiveSection] = useState(TOC[0].id);
   const tokens = useLiveTokens();
   const theme = useCurrentTheme();
   const reducedMotion = useReducedMotion();
@@ -166,10 +187,13 @@ export function SystemPage() {
   const [motionAcross, setMotionAcross] = useState(false);
 
   useEffect(() => {
-    document.title = "The system — Prathamesh";
     window.scrollTo(0, 0);
     headingRef.current?.focus({ preventScroll: true });
   }, []);
+
+  useEffect(() => {
+    document.title = `${translate(lang, "sys.title")} — Prathamesh`;
+  }, [lang]);
 
   const copy = async (text: string) => {
     try {
@@ -181,72 +205,108 @@ export function SystemPage() {
     }
   };
 
+  // Scrollspy for the sticky TOC: the active tab tracks the last section
+  // whose top has passed the probe line under the sticky bar.
+  useEffect(() => {
+    const onScroll = () => {
+      let current = TOC[0].id;
+      for (const item of TOC) {
+        const el = document.getElementById(item.id);
+        if (el && el.getBoundingClientRect().top <= 140) current = item.id;
+      }
+      // The last section may never cross the probe line at max scroll.
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+        current = TOC[TOC.length - 1].id;
+      }
+      setActiveSection(current);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
+
+  // Keep the active tab visible in the horizontally scrolling TOC (mobile).
+  useEffect(() => {
+    const nav = tocRef.current;
+    const link = nav?.querySelector<HTMLElement>(`a[href="#${activeSection}"]`);
+    if (!nav || !link) return;
+    const left = link.offsetLeft;
+    if (left < nav.scrollLeft || left + link.clientWidth > nav.scrollLeft + nav.clientWidth) {
+      nav.scrollTo({
+        left: left - (nav.clientWidth - link.clientWidth) / 2,
+        behavior: effectiveReducedMotion() ? "auto" : "smooth",
+      });
+    }
+  }, [activeSection]);
+
   const jump = (id: string) => {
+    setActiveSection(id);
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
     <div className="site-shell sys-page">
-      <a className="skip-link" href="#sys-main">Skip to the system</a>
 
       <SiteHeader
         wordmarkHref="#/"
-        wordmarkLabel="Back to the portfolio"
+        wordmarkLabel={translate(lang, "aria.portfolioBack")}
         wordmarkText={<>← prathamesh</>}
-        navLabel="System page navigation"
+        navLabel={translate(lang, "nav.secondary")}
       />
 
       <main id="sys-main" className="sys section-frame">
         <header className="sys-head">
-          <p className="sys-kicker">Living spec · read at runtime</p>
-          <h1 ref={headingRef} tabIndex={-1}>The system behind this site</h1>
-          <p className="sys-intro">
-            Every value below is read from the live stylesheet when this page loads. Change a token
-            in <code>index.css</code> and this sheet changes with it — no separate documentation to
-            drift. Contrast ratios are computed here, not copied from a tool.
-          </p>
+          <p className="sys-kicker">{translate(lang, "sys.kicker")}</p>
+          <h1 ref={headingRef} tabIndex={-1}>{translate(lang, "sys.title")}</h1>
+          <p className="sys-intro">{translate(lang, "sys.intro")}</p>
           <div className="sys-head__meta">
-            <span className="sys-theme-pill">{theme} theme</span>
+            <span className="sys-theme-pill">{translate(lang, theme === "dark" ? "sys.themeDark" : "sys.themeLight")}</span>
             <button
               type="button"
               className="sys-theme-btn"
-              onClick={() => applyTheme(theme === "dark" ? "light" : "dark")}
+              onClick={() => applyThemePref(theme === "dark" ? "light" : "dark")}
             >
-              Switch to {theme === "dark" ? "light" : "dark"} <span aria-hidden="true">◐</span>
+              {translate(lang, theme === "dark" ? "toggle.themeLight" : "toggle.themeDark")} <span aria-hidden="true">◐</span>
             </button>
-            <span className="sys-head__count">{ALL_TOKENS.length} live tokens</span>
+            <span className="sys-head__count">{translate(lang, "sys.tokenCount", { n: ALL_TOKENS.length })}</span>
           </div>
         </header>
 
-        <nav className="sys-toc" aria-label="On this page">
+        <nav className="sys-toc" aria-label={translate(lang, "sys.tocAria")} ref={tocRef}>
           {TOC.map((item) => (
             <a
               key={item.id}
               href={`#${item.id}`}
+              className={item.id === activeSection ? "is-active" : undefined}
+              aria-current={item.id === activeSection ? "true" : undefined}
               onClick={(event) => {
                 event.preventDefault();
                 jump(item.id);
               }}
             >
-              {item.label}
+              {translate(lang, TOC_KEYS[item.id] as never)}
             </a>
           ))}
         </nav>
 
         <section className="sys-section" id="sys-color" aria-labelledby="sys-color-heading">
           <div className="sys-section__head">
-            <h2 id="sys-color-heading">Color</h2>
-            <p>Click any token to copy its variable name.</p>
+            <h2 id="sys-color-heading">{translate(lang, "sys.color")}</h2>
+            <p>{translate(lang, "sys.clickCopy")}</p>
           </div>
 
-          {tokenGroups.map((group) => (
+          {tokenGroups.map((group, gi) => (
             <div className="sys-token-group" key={group.title}>
               <div className="sys-token-group__head">
-                <h3>{group.title}</h3>
-                <p>{group.note}</p>
+                <h3>{translate(lang, GROUP_KEYS[gi])}</h3>
+                <p>{desc?.groupNotes[gi] ?? group.note}</p>
               </div>
               <ul className="sys-swatches">
-                {group.tokens.map((token) => {
+                {group.tokens.map((token, ti) => {
                   const value = tokens[token.name] ?? "";
                   return (
                     <li key={token.name}>
@@ -254,7 +314,7 @@ export function SystemPage() {
                         type="button"
                         className="sys-swatch"
                         onClick={() => copy(`var(${token.name})`)}
-                        title={`Copy var(${token.name})`}
+                        title={translate(lang, "sys.copyVar", { var: `var(${token.name})` })}
                       >
                         <span
                           className={`sys-swatch__chip is-${token.kind}`}
@@ -268,7 +328,7 @@ export function SystemPage() {
                         </span>
                         <span className="sys-swatch__body">
                           <code>{token.name}</code>
-                          <span>{token.role}</span>
+                          <span>{desc?.tokenRoles[tokenGroups.slice(0, gi).reduce((n, g) => n + g.tokens.length, 0) + ti] ?? token.role}</span>
                           <small>{value || "—"}</small>
                         </span>
                         <span className="sys-swatch__copy" aria-hidden="true">
@@ -284,23 +344,20 @@ export function SystemPage() {
 
           <div className="sys-contrast">
             <div className="sys-contrast__head">
-              <h3>Contrast audit</h3>
-              <p>
-                WCAG 2.1: 4.5:1 for normal text, 3:1 for large text. Computed from the live tokens
-                in the current theme.
-              </p>
+              <h3>{translate(lang, "sys.contrastTitle")}</h3>
+              <p>{translate(lang, "sys.contrastNote")}</p>
             </div>
             <table className="sys-contrast-table">
               <thead>
                 <tr>
-                  <th scope="col">Pair</th>
-                  <th scope="col">Sample</th>
-                  <th scope="col">Ratio</th>
-                  <th scope="col">Grade</th>
+                  <th scope="col">{translate(lang, "sys.colPair")}</th>
+                  <th scope="col">{translate(lang, "sys.colSample")}</th>
+                  <th scope="col">{translate(lang, "sys.colRatio")}</th>
+                  <th scope="col">{translate(lang, "sys.colGrade")}</th>
                 </tr>
               </thead>
               <tbody>
-                {contrastPairs.map((pair) => {
+                {contrastPairs.map((pair, pi) => {
                   const ratio = contrastRatio(tokens[pair.fg] ?? "", tokens[pair.bg] ?? "");
                   const grade = ratio ? gradeContrast(ratio, pair.large) : "—";
                   return (
@@ -308,7 +365,7 @@ export function SystemPage() {
                       <th scope="row">
                         <span>{pair.label}</span>
                         <small>
-                          <code>{pair.fg}</code> on <code>{pair.bg}</code> · {pair.note}
+                          <code>{pair.fg}</code> on <code>{pair.bg}</code> · {desc?.pairNotes[pi] ?? pair.note}
                         </small>
                       </th>
                       <td>
@@ -338,11 +395,8 @@ export function SystemPage() {
 
         <section className="sys-section" id="sys-type" aria-labelledby="sys-type-heading">
           <div className="sys-section__head">
-            <h2 id="sys-type-heading">Type</h2>
-            <p>
-              One family, seven steps. Measured pixel sizes appear next to each spec at your current
-              viewport.
-            </p>
+            <h2 id="sys-type-heading">{translate(lang, "sys.type")}</h2>
+            <p>{translate(lang, "sys.typeIntro")}</p>
           </div>
           <div className="sys-font-note">
             <span className="sys-font-note__face" style={{ fontFamily: "var(--font)" }}>
@@ -350,41 +404,41 @@ export function SystemPage() {
             </span>
             <div>
               <code>{tokens["--font"] || "—"}</code>
-              <p>Self-hosted · weights 400 / 500 / 600 / 700 · optical sizes 54–726 kB</p>
+              <p>{translate(lang, "sys.fontNote")}</p>
             </div>
           </div>
           <div className="sys-type-ramp">
-            {typeRamp.map((step) => (
-              <TypeSpecimen step={step} key={step.label} />
+            {typeRamp.map((step, si) => (
+              <TypeSpecimen step={step} key={step.label} usageLabel={desc?.typeUsages[si]} />
             ))}
           </div>
         </section>
 
         <section className="sys-section" id="sys-space" aria-labelledby="sys-space-heading">
           <div className="sys-section__head">
-            <h2 id="sys-space-heading">Space &amp; shape</h2>
-            <p>A 4px base. Surfaces are separated by hairlines, not shadows.</p>
+            <h2 id="sys-space-heading">{translate(lang, "sys.space")}</h2>
+            <p>{translate(lang, "sys.spaceIntro")}</p>
           </div>
 
           <div className="sys-space-live">
             <div>
               <code>--gutter</code>
               <strong>{tokens["--gutter"] || "—"}</strong>
-              <span>Page side padding</span>
+              <span>{translate(lang, "sys.pagePadding")}</span>
             </div>
             <div>
               <code>--content-max</code>
               <strong>{tokens["--content-max"] || "—"}</strong>
-              <span>Text measure</span>
+              <span>{translate(lang, "sys.textMeasure")}</span>
             </div>
             <div>
               <code>--radius</code>
               <strong>{tokens["--radius"] || "—"}</strong>
-              <span>Every corner</span>
+              <span>{translate(lang, "sys.everyCorner")}</span>
             </div>
           </div>
 
-          <ul className="sys-space-scale" aria-label="Spacing scale">
+          <ul className="sys-space-scale" aria-label={translate(lang, "sys.spacingAria")}>
             {spacingScale.map((space) => (
               <li key={space.step}>
                 <span className="sys-space-bar" style={{ width: `${space.px}px` }} />
@@ -394,7 +448,7 @@ export function SystemPage() {
             ))}
           </ul>
 
-          <div className="sys-radius-row" aria-label="Radius samples">
+          <div className="sys-radius-row" aria-label={translate(lang, "sys.radiusAria")}>
             {[
               { label: "0", value: "0" },
               { label: "token", value: "var(--radius)" },
@@ -410,27 +464,24 @@ export function SystemPage() {
 
         <section className="sys-section" id="sys-motion" aria-labelledby="sys-motion-heading">
           <div className="sys-section__head">
-            <h2 id="sys-motion-heading">Motion</h2>
-            <p>
-              Fast out, soft landing. Motion explains where a thing came from; it never delays a
-              decision. Everything collapses under <code>prefers-reduced-motion</code>.
-            </p>
+            <h2 id="sys-motion-heading">{translate(lang, "sys.motion")}</h2>
+            <p>{translate(lang, "sys.motionIntro")}</p>
           </div>
 
           <div className="sys-motion-grid">
             <div className="sys-motion-curve">
-              <svg viewBox="0 0 100 100" role="img" aria-label="Ease curve: fast out, soft landing">
+              <svg viewBox="0 0 100 100" role="img" aria-label={translate(lang, "sys.curveLabel")}>
                 <path className="sys-curve-grid" d="M0 25 H100 M0 50 H100 M0 75 H100 M25 0 V100 M50 0 V100 M75 0 V100" />
                 <path className="sys-curve" d="M0 100 C23 0 32 0 100 0" />
               </svg>
               <code>cubic-bezier(0.23, 1, 0.32, 1)</code>
             </div>
             <ul className="sys-motion-list">
-              {motionConventions.map((motion) => (
+              {motionConventions.map((motion, mi) => (
                 <li key={motion.token}>
                   <div>
                     <strong>{motion.name}</strong>
-                    <small>{motion.use}</small>
+                    <small>{desc?.motionUses[mi] ?? motion.use}</small>
                   </div>
                   <code>{motion.token}</code>
                   <span>{motion.value}</span>
@@ -445,38 +496,37 @@ export function SystemPage() {
               className="sys-theme-btn"
               onClick={() => setMotionAcross((value) => !value)}
             >
-              {motionAcross ? "Reset" : "Play"} motion <span aria-hidden="true">▶</span>
+              {motionAcross ? translate(lang, "sys.resetMotion") : translate(lang, "sys.playMotion")} <span aria-hidden="true">▶</span>
             </button>
             <div className="sys-motion-track">
               <span className={`sys-motion-dot${motionAcross ? " is-far" : ""}`} />
             </div>
             <p>
               {reducedMotion
-                ? "Reduced motion is on — this site swaps instantly, and demos here still respect it."
-                : "Reduced motion is off. The same move with the preference on is immediate."}
+                ? translate(lang, "sys.motionReducedOn")
+                : translate(lang, "sys.motionReducedOff")}
             </p>
           </div>
         </section>
 
         <section className="sys-section" id="sys-components" aria-labelledby="sys-components-heading">
           <div className="sys-section__head">
-            <h2 id="sys-components-heading">Components</h2>
-            <p>Real classes from the site, rendered here so the spec can't drift from production.</p>
+            <h2 id="sys-components-heading">{translate(lang, "sys.components")}</h2>
+            <p>{translate(lang, "sys.compIntro")}</p>
           </div>
 
           <div className="sys-component-grid">
             <div className="sys-component">
-              <h3>Actions</h3>
+              <h3>{translate(lang, "sys.compActions")}</h3>
               <div className="sys-component__row">
-                <button type="button" className="hire-action hire-action--primary">Résumé (PDF) ↗</button>
-                <button type="button" className="hire-action">Secondary</button>
-                <button type="button" className="hire-action hire-action--ghost">Ghost</button>
+                <button type="button" className="hire-action">{translate(lang, "sys.compSecondary")}</button>
+                <button type="button" className="hire-action hire-action--ghost">{translate(lang, "sys.compGhost")}</button>
               </div>
-              <code>.hire-action · .hire-action--primary</code>
+              <code>.hire-action · .hire-action--ghost</code>
             </div>
 
             <div className="sys-component">
-              <h3>Chips</h3>
+              <h3>{translate(lang, "sys.compChips")}</h3>
               <div className="sys-component__row">
                 <span className="skill-chip">
                   <span className="skill-chip__icon" aria-hidden="true"><SkillIcon name="Figma" size={16} /></span>
@@ -491,18 +541,18 @@ export function SystemPage() {
             </div>
 
             <div className="sys-component">
-              <h3>Input</h3>
+              <h3>{translate(lang, "sys.compInput")}</h3>
               <div className="hire">
                 <div className="hire__row">
-                  <span className="hire__label">Name</span>
-                  <input className="hire__input" placeholder="Your name" aria-label="Name sample" />
+                  <span className="hire__label">{desc?.inputLabel ?? "Name"}</span>
+                  <input className="hire__input" placeholder={desc?.inputPlaceholder ?? "Your name"} aria-label={translate(lang, "sys.inputAria")} />
                 </div>
               </div>
               <code>.hire__row · .hire__input</code>
             </div>
 
             <div className="sys-component">
-              <h3>Panel</h3>
+              <h3>{translate(lang, "sys.compPanel")}</h3>
               <div className="toolkit-panel">
                 <div className="toolkit-grid">
                   {["Figma", "Zed"].map((tool) => (
@@ -512,7 +562,7 @@ export function SystemPage() {
                       </span>
                       <div className="toolkit-cell__copy">
                         <strong className="toolkit-cell__name">{tool}</strong>
-                        <span className="toolkit-cell__role">Toolkit cell</span>
+                        <span className="toolkit-cell__role">{translate(lang, "sys.compPanelRole")}</span>
                       </div>
                     </div>
                   ))}
@@ -524,62 +574,58 @@ export function SystemPage() {
 
           <div className="sys-focus-demo">
             <div>
-              <h3>Focus ring</h3>
-              <p>2px brand outline, 2px offset. Never removed, only restyled.</p>
+              <h3>{translate(lang, "sys.focusTitle")}</h3>
+              <p>{translate(lang, "sys.focusBody")}</p>
             </div>
-            <button type="button" className="sys-focus-target">Keyboard focus looks like this</button>
+            <button type="button" className="sys-focus-target">{translate(lang, "sys.focusTarget")}</button>
           </div>
         </section>
 
         <section className="sys-section" id="sys-accessibility" aria-labelledby="sys-accessibility-heading">
           <div className="sys-section__head">
-            <h2 id="sys-accessibility-heading">Accessibility</h2>
-            <p>What is enforced in the interface, and what is still manual.</p>
+            <h2 id="sys-accessibility-heading">{translate(lang, "sys.accessibility")}</h2>
+            <p>{translate(lang, "sys.a11yIntro")}</p>
           </div>
 
           <div className="sys-a11y-grid">
             <div>
-              <h3>Touch targets</h3>
-              <p>Interactive controls aim for 44×44 CSS pixels; the gamepad exceeds it.</p>
+              <h3>{translate(lang, "sys.touchTitle")}</h3>
+              <p>{translate(lang, "sys.touchBody")}</p>
               <div className="sys-targets">
                 <div>
                   <span className="sys-target is-ok" />
-                  <code>44 × 44</code>
+                  <code>{translate(lang, "sys.targetOk")}</code>
                 </div>
                 <div>
                   <span className="sys-target is-small" />
-                  <code>24 × 24 · inline only</code>
+                  <code>{translate(lang, "sys.targetSmall")}</code>
                 </div>
               </div>
             </div>
             <div>
-              <h3>Reduced motion</h3>
-              <p>
-                The stylesheet collapses every transition and animation, and the platformer refuses
-                to auto-start.
-              </p>
+              <h3>{translate(lang, "sys.reducedTitle")}</h3>
+              <p>{translate(lang, "sys.reducedBody")}</p>
               <span className={`sys-status ${reducedMotion ? "is-on" : ""}`}>
-                {reducedMotion ? "Preference detected" : "Not requested"}
+                {reducedMotion ? translate(lang, "sys.reducedOn") : translate(lang, "sys.reducedOff")}
               </span>
             </div>
             <div>
-              <h3>Semantics</h3>
+              <h3>{translate(lang, "sys.semanticsTitle")}</h3>
               <ul className="sys-list">
-                <li>One h1 per route; sections use h2/h3 in order.</li>
-                <li>Dialogs trap focus, restore it on close, and close on Esc.</li>
-                <li>Icons are decorative or named; nothing is color-only.</li>
-                <li>Skip links lead to the main content on every route.</li>
+                <li>{translate(lang, "sys.semantics1")}</li>
+                <li>{translate(lang, "sys.semantics2")}</li>
+                <li>{translate(lang, "sys.semantics3")}</li>
               </ul>
             </div>
             <div>
-              <h3>Keyboard</h3>
+              <h3>{translate(lang, "sys.keyboardTitle")}</h3>
               <ul className="sys-keys">
-                {keyboardMap.map((item) => (
+                {keyboardMap.map((item, ki) => (
                   <li key={item.action}>
                     <span className="sys-keys__keys">
                       {item.keys.map((key) => <kbd key={key}>{key}</kbd>)}
                     </span>
-                    {item.action}
+                    {desc?.keyboardActions[ki] ?? item.action}
                   </li>
                 ))}
               </ul>
@@ -589,31 +635,28 @@ export function SystemPage() {
 
         <section className="sys-section" id="sys-notes" aria-labelledby="sys-notes-heading">
           <div className="sys-section__head">
-            <h2 id="sys-notes-heading">Notes &amp; open problems</h2>
-            <p>A spec without its gaps is marketing.</p>
+            <h2 id="sys-notes-heading">{translate(lang, "sys.notes")}</h2>
           </div>
 
           <div className="sys-notes-grid">
             <div>
-              <h3>Craft notes</h3>
+              <h3>{translate(lang, "sys.craftTitle")}</h3>
               <ul className="sys-list">
-                {craftNotes.map((note) => <li key={note}>{note}</li>)}
+                {(desc?.craft ?? craftNotes).map((note) => <li key={note}>{note}</li>)}
               </ul>
             </div>
             <div>
-              <h3>Open problems</h3>
+              <h3>{translate(lang, "sys.openTitle")}</h3>
               <ol className="sys-problems">
-                {openProblems.map((problem) => <li key={problem}>{problem}</li>)}
+                {(desc?.problems ?? openProblems).map((problem) => <li key={problem}>{problem}</li>)}
               </ol>
             </div>
           </div>
         </section>
 
         <footer className="sys-foot">
-          <p>
-            Tokens: <code>src/index.css</code> · this page: <code>src/components/SystemPage.tsx</code>
-          </p>
-          <a href="#/">← back to the portfolio</a>
+          <p>{translate(lang, "sys.footLine")}</p>
+          <a href="#/">← {translate(lang, "sys.back")}</a>
         </footer>
       </main>
     </div>

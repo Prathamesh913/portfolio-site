@@ -17,7 +17,7 @@ function modeFromDom(): SkulletMode {
  * - light: faint black base on porcelain, bright highlight
  * A slow shimmer matches the calm pra water backdrop, and `smart` reveal
  * crossfades fast loads instead of flashing a skeleton.
- * Mode syncs to the lamp toggle (`theme-changed` event) so skeletons
+ * Mode syncs to the active theme (`theme-changed` event) so skeletons
  * match whichever theme the page is actually in.
  */
 export function PortfolioSkullet({ children }: { children: ReactNode }) {

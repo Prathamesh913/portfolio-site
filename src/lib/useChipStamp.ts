@@ -1,4 +1,5 @@
 // One-shot "stamp" entrance for chip grids (Skills, Toolkit).
+import { effectiveReducedMotion } from "./preferences";
 //
 // When the grid first scrolls into view, each chip lands like a rubber stamp
 // — scale + a slight rotation settling to rest, staggered per child (the
@@ -32,8 +33,7 @@ export function useChipStamp<T extends HTMLElement>(rootMargin = "0px 0px -10% 0
     el.classList.add("is-armed");
 
     const reduced =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      effectiveReducedMotion();
     if (reduced || typeof IntersectionObserver === "undefined") {
       el.classList.add("is-stamped");
       return;

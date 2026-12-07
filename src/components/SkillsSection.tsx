@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { skills } from "../data/profile";
+import { translate, useLang } from "../lib/i18n";
+import { localizedSkills } from "../data/localized/misc";
 
 type DisciplineKey = "Design" | "Build" | "Product" | "Workflow";
 
@@ -28,9 +30,11 @@ const COMPACT_SKILLS: Record<DisciplineKey, string[]> = {
 function DisciplineIllustration({
   discipline,
   engaged = false,
+  ariaLabel,
 }: {
   discipline: DisciplineKey;
   engaged?: boolean;
+  ariaLabel?: string;
 }) {
   switch (discipline) {
     case "Design":
@@ -39,7 +43,7 @@ function DisciplineIllustration({
           viewBox="0 0 240 100"
           className={`di-svg${engaged ? " is-engaged" : ""}`}
           role="img"
-          aria-label="Centered Figma frame with corner selection handles, nested layout rectangles, and pointer cursor"
+          aria-label={ariaLabel ?? "Centered Figma frame with corner selection handles, nested layout rectangles, and pointer cursor"}
         >
           <text x="42" y="14" className="di-label di-label--primary">
             Frame 01
@@ -73,7 +77,7 @@ function DisciplineIllustration({
           viewBox="0 0 240 100"
           className={`di-svg${engaged ? " is-engaged" : ""}`}
           role="img"
-          aria-label="Terminal window running npm run build with live progress bar and build output"
+          aria-label={ariaLabel ?? "Terminal window running npm run build with live progress bar and build output"}
         >
           <rect x="18" y="11" width="204" height="78" rx="5" className="di-frame-fill" />
           <path d="M18 27 H222" className="di-line" />
@@ -121,7 +125,7 @@ function DisciplineIllustration({
           viewBox="0 0 240 100"
           className={`di-svg${engaged ? " is-engaged" : ""}`}
           role="img"
-          aria-label="Product roadmap timeline with Now, Next, and Later tracks and milestone release marker"
+          aria-label={ariaLabel ?? "Product roadmap timeline with Now, Next, and Later tracks and milestone release marker"}
         >
           <rect x="16" y="13" width="208" height="76" rx="5" className="di-frame-fill" />
           <text x="27" y="32" className="di-label">
@@ -158,7 +162,7 @@ function DisciplineIllustration({
           viewBox="0 0 240 100"
           className={`di-svg${engaged ? " is-engaged" : ""}`}
           role="img"
-          aria-label="Flowchart workflow diagram from Spec through Decision check to Model and Ship"
+          aria-label={ariaLabel ?? "Flowchart workflow diagram from Spec through Decision check to Model and Ship"}
         >
           <defs>
             <marker
@@ -224,14 +228,16 @@ function DisciplineIllustration({
 }
 
 export function SkillsSection() {
+  const lang = useLang();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   return (
-    <div className="skills-rail" role="list" tabIndex={0} aria-label="Skills by discipline: scrollable list">
+    <div className="skills-rail" role="list" tabIndex={0} aria-label={translate(lang, "skills.railAria")}>
       {skills.map((group, idx) => {
         const discipline = group.label as DisciplineKey;
         const engaged = hoveredIdx === idx;
-        const tags = COMPACT_SKILLS[discipline] ?? group.items;
+        const localized = localizedSkills[lang];
+        const tags = localized?.compact[discipline] ?? COMPACT_SKILLS[discipline] ?? group.items;
         const midpoint = Math.ceil(tags.length / 2);
 
         return (
@@ -243,7 +249,7 @@ export function SkillsSection() {
             onMouseLeave={() => setHoveredIdx((cur) => (cur === idx ? null : cur))}
           >
             <div className="skills-card__stage">
-              <DisciplineIllustration discipline={discipline} engaged={engaged} />
+              <DisciplineIllustration discipline={discipline} engaged={engaged} ariaLabel={localized?.aria[discipline]} />
             </div>
 
             <div className="skills-card__head">
@@ -252,7 +258,7 @@ export function SkillsSection() {
               </span>
               <h3 className="skills-card__title">{group.label}</h3>
             </div>
-            <p className="skills-card__tagline">{GROUP_TAGLINES[discipline]}</p>
+            <p className="skills-card__tagline">{localized?.taglines[discipline] ?? GROUP_TAGLINES[discipline]}</p>
 
             <div className="skills-tags">
               <div className="skills-tags-row">

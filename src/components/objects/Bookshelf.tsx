@@ -9,18 +9,20 @@
 
 import type { CSSProperties } from "react";
 import { books } from "../../data/outsideOfWork";
+import { translate, useLang } from "../../lib/i18n";
 
 // Unitless heights (× --shelf-unit) and small tilts, cycled by position.
 const HEIGHTS = [9.7, 9.2, 9.95, 9.4, 9.75, 9.25, 9.85, 9.5, 9.1, 9.6, 9.8, 9.3, 9.65, 9.45, 9.55];
 const TILTS = [0, -1.1, 0.5, 0, -0.6, 0.9, 0, -0.4, 0.7, 0, -0.9, 0.45, 0, 0.6, -0.5];
 
 export function Bookshelf() {
+  const lang = useLang();
   return (
     <div
       className="shelf-scroll"
       role="group"
       tabIndex={0}
-      aria-label={`Books: scrollable shelf, ${books.length} covers`}
+      aria-label={translate(lang, "objects.booksAria", { n: books.length })}
     >
       <div className="shelf" role="list">
         {books.map((book, i) => {

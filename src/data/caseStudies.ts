@@ -90,7 +90,7 @@ export const serviceChecklists: CaseStudy = {
   platform: "Enterprise Web-on-Mobile product",
   status: "Shipped",
   overview: [
-    "This Web-on-Mobile application is an enterprise-grade, configurable checklist management ecosystem designed to streamline health, safety, and operational compliance audits across complex organizational hierarchies.",
+    "Checklists for health, safety, and compliance audits in large organizations — assign centrally, complete on site, review centrally.",
   ],
   sections: [
     {
@@ -182,7 +182,7 @@ export const serviceChecklists: CaseStudy = {
       id: "impact",
       heading: "Impact & future scaling",
       bullets: [
-        "The underlying architecture was built so flexibly that we didn't have to redesign a thing to scale out. The platform now seamlessly runs Facility Health Management and Construction Site Tracking checklists with few code changes.",
+        "The same checklist screens now run facility health and construction-site checks.",
         "By forcing photo proof for high-criticality failures, we removed all guesswork and arguments from the admin review process.",
         "The second an audit wraps up, it automatically compiles everything — from GPS stamps and timestamps to photos and remarks — into a clean, shareable compliance report for leadership.",
       ],
@@ -200,7 +200,7 @@ export const serviceChecklists: CaseStudy = {
         cs("02-create-schedule-initial.png", "Create Schedule (Initial Configuration State)", "A configuration form used to plan a new audit via a date picker and cascading dropdowns. The building options automatically filter to show only locations mapped to that user's role to prevent errors. Sub-selections for the food court and checklist dynamically adjust based on the selected building."),
         cs("03-create-schedule-checklist-frequency.png", "Create Schedule (Checklist Selection & Frequency State)", "The active dropdown state where the user selects the target audit questionnaire. To guide compliance, each option dynamically displays its mandatory execution rules right inside the menu (e.g., \"minimum 3 times weekly\"). This ensures executives have immediate visibility into operational requirements before officially finalizing their shift schedule."),
         cs("04-create-schedule-completed.png", "Create Schedule (Form Completed State)", "The fully populated form with valid date, building, food court, and checklist selections finalized, the bottom action button turns into a solid blue primary state."),
-        cs("05-create-schedule-success-modal.png", "Create Schedule (Success Confirmation Modal)", "The success state overlay triggered immediately after finalizing a schedule. Built with a clear JDS modal structure, it confirms the creation of the checklist assignment and explicitly lists the planned date. Tapping the primary \"Close\" button redirects the executive to their home dashboard."),
+        cs("05-create-schedule-success-modal.png", "Create Schedule (Success Confirmation Modal)", "The success state overlay triggered immediately after finalizing a schedule. It confirms the checklist was created and lists the planned date. Tapping the primary \"Close\" button redirects the executive to their home dashboard."),
       ],
     },
     {
@@ -304,7 +304,7 @@ export const recognitionPlatform: CaseStudy = {
       id: "learning",
       heading: "Learning",
       paragraphs: [
-        "In an enterprise environment, the \"Internal Admin\" is just as important as the end-user. Simplifying the backend workflow for HR was the secret to making the frontend successful.",
+        "In an enterprise environment, the \"Internal Admin\" is just as important as the end-user. HR needed the checklist setup to be simple, and that kept the app side simple.",
       ],
     },
   ],
@@ -349,14 +349,14 @@ export const policyAgentApp: CaseStudy = {
   year: "2023",
   kind: "case-study",
   summary:
-    "A sales-enablement ecosystem for insurance agents featuring a real-time Automated Vehicle Verification engine via seamless API integration.",
+    "A sales-enablement app for insurance agents, with real-time vehicle verification.",
   cardSummary: "A sales-enablement app for insurance agents, with real-time vehicle verification.",
   role: "UI/UX Designer",
   scope: ["Mobile product design", "Workflow design", "Interaction design"],
   platform: "Mobile insurance sales-enablement product",
   status: "Client work · not built",
   overview: [
-    "A sales-enablement ecosystem for insurance agents featuring a real-time Automated Vehicle Verification engine via seamless API integration.",
+    "A sales-enablement app for insurance agents, with real-time vehicle verification.",
   ],
   sections: [
     {
@@ -377,7 +377,7 @@ export const policyAgentApp: CaseStudy = {
       id: "solution",
       heading: "Solution",
       paragraphs: [
-        "I designed a high-velocity sales ecosystem that integrated immediate vehicle verification tools and a streamlined, mobile-first certification module.",
+        "Agent app for selling insurance on the go, with vehicle checks and certification built in.",
       ],
     },
     {
@@ -418,14 +418,14 @@ export const mutualFundsApp: CaseStudy = {
   year: "2023",
   kind: "case-study",
   summary:
-    "A comprehensive FinTech platform designed to simplify complex investment data through intuitive Portfolio Analytics and risk-based fund discovery.",
+    "Investment dashboard: portfolio performance, risk, and fund discovery in one place.",
   cardSummary: "A fintech platform that simplifies investment data through portfolio analytics.",
   role: "UI/UX Designer",
   scope: ["FinTech interface design", "Information architecture", "Analytics UX"],
   platform: "FinTech web/mobile product",
   status: "Client work · not built",
   overview: [
-    "A comprehensive FinTech platform designed to simplify complex investment data through intuitive Portfolio Analytics and risk-based fund discovery.",
+    "Investment dashboard: portfolio performance, risk, and fund discovery in one place.",
   ],
   sections: [
     {
@@ -446,7 +446,7 @@ export const mutualFundsApp: CaseStudy = {
       id: "solution",
       heading: "Solution",
       paragraphs: [
-        "I redesigned the experience to simplify high-density data through clear Portfolio Analytics and interactive calculators, transforming abstract financial concepts into intuitive visuals.",
+        "I redesigned the charts so returns and risk read at a glance.",
       ],
     },
     {

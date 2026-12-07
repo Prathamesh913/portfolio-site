@@ -6,6 +6,7 @@ import {
   type GithubActivitySnapshot,
 } from "../data/github";
 import { fetchGithubActivity } from "../lib/github";
+import { localeTag, translate, useLang, type Lang } from "../lib/i18n";
 import { useInViewOnce } from "../lib/useInViewOnce";
 import { SplitFlapLabel } from "./objects/SplitFlapLabel";
 import { Skeleton } from "skullet/react";
@@ -49,9 +50,9 @@ function dayOfMonth(iso: string): number {
   return new Date(`${iso}T00:00:00Z`).getUTCDate();
 }
 
-function countLabel(count: number): string {
-  if (count === 0) return "no contributions";
-  return `${count} contribution${count === 1 ? "" : "s"}`;
+function countLabel(count: number, lang: Lang): string {
+  if (count === 0) return translate(lang, "github.dayNone");
+  return translate(lang, "github.contributions", { n: count });
 }
 
 /** Consecutive active days ending with the dataset (allows ending yesterday). */
@@ -68,15 +69,16 @@ function currentStreak(data: GithubActivitySnapshot): number {
 /** Honest unavailable state — shown when every GitHub source is unreachable,
  *  instead of the old seeded placeholder calendar. */
 function GithubUnavailable({ onRetry }: { onRetry: () => void }) {
+  const lang = useLang();
   return (
     <div className="github-error" role="alert">
-      <p className="github-error__title">GitHub seems to be having a moment</p>
+      <p className="github-error__title">{translate(lang, "github.unavailableTitle")}</p>
       <p className="github-error__body">
-        Give it another shot, or take a peek at my GitHub profile.
+        {translate(lang, "github.unavailableBody")}
       </p>
       <div className="github-error__actions">
         <button type="button" className="github-error__retry" data-cuelume-tap onClick={onRetry}>
-          Try again
+          {translate(lang, "github.retry")}
         </button>
       </div>
     </div>
@@ -84,6 +86,7 @@ function GithubUnavailable({ onRetry }: { onRetry: () => void }) {
 }
 
 export function GithubActivity() {
+  const lang = useLang();
   const [data, setData] = useState<GithubActivitySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -171,7 +174,6 @@ export function GithubActivity() {
   }, [view, layout.step]);
 
   const streak = useMemo(() => (data ? currentStreak(data) : 0), [data]);
-  const live = data?.source === "live";
 
   const openTip = useCallback(
     (day: ContributionDay, col: number, row: number, scrollerEl?: HTMLDivElement | null) => {
@@ -309,15 +311,15 @@ export function GithubActivity() {
   }, []);
 
   return (
-    <section className="github section-frame" id="activity" aria-label="GitHub activity">
+    <section className="github section-frame" id="activity" aria-label={translate(lang, "github.ariaSection")}>
       <div className="currently-head">
-        <h2>Activity</h2>
+        <h2>{translate(lang, "github.heading")}</h2>
         <p className="currently-updated" aria-live="polite">
           {loading
-            ? "Checking GitHub…"
+            ? translate(lang, "github.checking")
             : failed || !data
-              ? "Data not available from GitHub"
-              : `${data.totalContributions.toLocaleString()} contributions${streak > 0 ? ` · ${streak}-day streak` : ""}`}
+              ? translate(lang, "github.noData")
+              : `${translate(lang, "github.contributions", { n: data.totalContributions.toLocaleString(localeTag(lang)) })}${streak > 0 ? ` · ${translate(lang, "github.streak", { n: streak })}` : ""}`}
         </p>
       </div>
       <div className={`github-card${inView ? " is-in" : ""}`} ref={cardRef}>
@@ -327,16 +329,8 @@ export function GithubActivity() {
             target="_blank"
             rel="noreferrer"
           >
-            @{GITHUB_USERNAME} ↗<span className="sr-only"> (opens in a new tab)</span>
+            @{GITHUB_USERNAME} ↗<span className="sr-only"> {translate(lang, "card.openTab")}</span>
           </a>
-          {data && (
-            <span
-              className={`currently-badge${live ? " is-live" : ""}`}
-              title={live ? "Live from GitHub" : "Snapshot — add GITHUB_TOKEN for live data"}
-            >
-              <span aria-hidden="true">{live ? "●" : "○"}</span> {live ? "live" : "snapshot"}
-            </span>
-          )}
         </div>
         {/* Skullet: real data or an unavailable state — the sample only
             measures the grid's true size while loading, it is never data. */}
@@ -344,7 +338,7 @@ export function GithubActivity() {
           data={data}
           sample={githubSample}
           id="github-activity"
-          label="Loading GitHub activity"
+          label={translate(lang, "github.loading")}
           error={failed && !loading ? <GithubUnavailable onRetry={() => setReloadKey((k) => k + 1)} /> : undefined}
         >
         {() => (
@@ -353,7 +347,7 @@ export function GithubActivity() {
             ref={setScrollRef}
             tabIndex={0}
             role="img"
-            aria-label={`${view.totalContributions.toLocaleString()} contributions in the last year by ${view.username}. Use the arrow keys to inspect individual days.`}
+            aria-label={translate(lang, "github.ariaGraph", { n: view.totalContributions.toLocaleString(localeTag(lang)), user: view.username })}
             onKeyDown={onKeyDown}
             onBlur={dismiss}
           >
@@ -397,7 +391,7 @@ export function GithubActivity() {
                 <span className="github-tip__date">
                   {tip.month.toUpperCase()} {tip.day}
                 </span>
-                <span className="github-tip__count">{countLabel(tip.count)}</span>
+                <span className="github-tip__count">{countLabel(tip.count, lang)}</span>
               </span>
             )}
           </div>
@@ -405,16 +399,16 @@ export function GithubActivity() {
         )}
         </Skeleton>
         <p className="sr-only" role="status">
-          {tip ? `${tip.month} ${tip.day}, ${countLabel(tip.count)}` : ""}
+          {tip ? `${tip.month} ${tip.day}, ${countLabel(tip.count, lang)}` : ""}
         </p>
         <div className="github-foot">
-          <span className="github-updated">{data ? `Updated ${data.updatedAt}` : loading ? "Checking for updates…" : "No updates available"}</span>
+          <span className="github-updated">{data ? translate(lang, "github.updated", { date: data.updatedAt }) : loading ? translate(lang, "github.checkingUpdates") : translate(lang, "github.noUpdates")}</span>
           <span className="github-legend">
-            Less
+            {translate(lang, "github.less")}
             {[0, 1, 2, 3, 4].map((level) => (
               <span key={level} className={`gh-swatch gh-l${level}`} aria-hidden="true" />
             ))}
-            More
+            {translate(lang, "github.more")}
           </span>
         </div>
       </div>

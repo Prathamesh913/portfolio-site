@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { play } from "cuelume";
+import { effectiveReducedMotion, getBackdropPref } from "../lib/preferences";
 
 /* Devanagari pra water field.
    A two-buffer ripple (Gaussian impulses + damped edge reflections) drives
@@ -75,7 +76,8 @@ export function PlasmaBackdrop() {
     if (!ctx) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let reduced = motion.matches;
+    let reduced = effectiveReducedMotion();
+    let backdropMode = getBackdropPref();
     let disposed = false;
 
     let width = 0;
@@ -125,7 +127,7 @@ export function PlasmaBackdrop() {
     const readTheme = () => {
       ink = getComputedStyle(canvas).color || "#EC5B2B";
       const isPhone = window.innerWidth < 640;
-      alphaScale = isPhone ? 0.68 : 1;
+      alphaScale = (isPhone ? 0.68 : 1) * (backdropMode === "calm" ? 0.45 : 1);
       maxDisplace = isPhone ? 2.4 : 3.4;
     };
 
@@ -353,7 +355,7 @@ export function PlasmaBackdrop() {
         if (tickCount % WAVE_EVERY_N_TICKS === 0) {
           stepWave();
         }
-        if (time - lastDrop > AUTO_DROP_INTERVAL_S) {
+        if (backdropMode === "full" && time - lastDrop > AUTO_DROP_INTERVAL_S) {
           lastDrop = time;
           disturb(Math.random() * width, Math.random() * height, 75, 2);
         }
@@ -363,7 +365,7 @@ export function PlasmaBackdrop() {
     };
 
     const start = () => {
-      if (disposed || reduced || raf || document.hidden) return;
+      if (disposed || reduced || backdropMode === "off" || raf || document.hidden) return;
       lastTick = performance.now();
       raf = requestAnimationFrame(tick);
     };
@@ -380,6 +382,10 @@ export function PlasmaBackdrop() {
       layout();
       readTheme();
       buildSprites();
+      if (backdropMode === "off") {
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
       if (reduced) draw();
       else start();
     };
@@ -393,7 +399,7 @@ export function PlasmaBackdrop() {
       for (const hop of hops) {
         const tid = window.setTimeout(() => {
           pendingTimeouts.delete(tid);
-          if (disposed || reduced || document.hidden) return;
+          if (disposed || reduced || backdropMode !== "full" || document.hidden) return;
           const hx = Math.max(12, Math.min(width - 12, startX + dirX * hop.dist));
           const hy = Math.max(12, Math.min(height - 12, startY + dirY * hop.dist));
           disturb(hx, hy, hop.amount, hop.radius);
@@ -404,7 +410,7 @@ export function PlasmaBackdrop() {
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (reduced || document.hidden) return;
+      if (reduced || backdropMode !== "full" || document.hidden) return;
       const now = performance.now();
       const dt = now - lastMoveTime;
       const dx = event.clientX - lastMoveX;
@@ -429,13 +435,16 @@ export function PlasmaBackdrop() {
     };
 
     const onClick = (event: MouseEvent) => {
-      if (reduced || document.hidden) return;
+      if (reduced || backdropMode !== "full" || document.hidden) return;
       const target = event.target as Element | null;
-      if (target?.closest(".lamp-toggle")) return;
+      if (target?.closest(".pref-toggle, .pref-panel")) return;
       disturb(event.clientX, event.clientY, 145, 3);
       if (!raf) start();
 
+      // Sound only above tablet width: on mobile, tap-release after scrolling
+      // fires clicks constantly and the cue gets annoying. The wave still ripples.
       if (
+        window.innerWidth > 768 &&
         !document.body.classList.contains("is-game-playing") &&
         !document.querySelector('[role="dialog"]') &&
         !target?.closest(INTERACTIVE_CLICK_SELECTOR) &&
@@ -446,7 +455,7 @@ export function PlasmaBackdrop() {
     };
 
     const onScroll = () => {
-      if (reduced || document.hidden) return;
+      if (reduced || backdropMode !== "full" || document.hidden) return;
       const now = performance.now();
       if (now - lastScrollTime < SCROLL_THROTTLE_MS) return;
       const delta = window.scrollY - lastScrollY;
@@ -468,7 +477,7 @@ export function PlasmaBackdrop() {
     };
 
     const onBackdropRipple = (event: Event) => {
-      if (reduced || document.hidden) return;
+      if (reduced || backdropMode !== "full" || document.hidden) return;
       const detail = (event as CustomEvent<BackdropRippleDetail>).detail;
       if (!detail || typeof detail.x !== "number" || typeof detail.y !== "number") return;
       disturb(detail.x, detail.y, detail.amount ?? 135, detail.radius ?? 3);
@@ -477,7 +486,11 @@ export function PlasmaBackdrop() {
 
     const onVisibility = () => (document.hidden ? stop() : reduced ? undefined : start());
     const onMotionChange = () => {
-      reduced = motion.matches;
+      reduced = effectiveReducedMotion();
+      restart();
+    };
+    const onBackdropPrefChange = () => {
+      backdropMode = getBackdropPref();
       restart();
     };
     const themeObserver = new MutationObserver(() => {
@@ -491,6 +504,8 @@ export function PlasmaBackdrop() {
     window.addEventListener("resize", restart);
     document.addEventListener("visibilitychange", onVisibility);
     motion.addEventListener("change", onMotionChange);
+    window.addEventListener("motion-pref-changed", onMotionChange);
+    window.addEventListener("backdrop-pref-changed", onBackdropPrefChange);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("click", onClick, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -513,6 +528,8 @@ export function PlasmaBackdrop() {
       window.removeEventListener("resize", restart);
       document.removeEventListener("visibilitychange", onVisibility);
       motion.removeEventListener("change", onMotionChange);
+      window.removeEventListener("motion-pref-changed", onMotionChange);
+      window.removeEventListener("backdrop-pref-changed", onBackdropPrefChange);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("click", onClick);
       window.removeEventListener("scroll", onScroll);

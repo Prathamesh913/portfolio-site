@@ -13,21 +13,26 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { play } from "cuelume";
 import { CmdlineToast, type ToastMessage } from "./CmdlineToast";
 import { CONTACT_EMAIL } from "../data/profile";
+import { translate, useLang, type Lang } from "../lib/i18n";
 
 const ENDPOINTS = ["/api/contact", "/.netlify/functions/contact"];
 const TIMEOUT_MS = 10_000;
 
-type SendState = "idle" | "sending" | "sent" | "error" | "unconfigured";
+type SendState = "idle" | "sending" | "sent" | "error";
 
-const STATUS_TEXT: Record<SendState, string> = {
-  idle: "",
-  sending: "sending…",
-  sent: "",
-  error: "couldn't send — the address above still works.",
-  unconfigured: "form isn't connected — the address above still works.",
-};
+function statusText(lang: Lang, state: SendState): string {
+  switch (state) {
+    case "sending":
+      return translate(lang, "hire.sending");
+    case "error":
+      return translate(lang, "hire.error");
+    default:
+      return "";
+  }
+}
 
 export function HireForm() {
+  const lang = useLang();
   const [state, setState] = useState<SendState>("idle");
   // The success receipt replaces the composer entirely; focus moves to it so
   // the outcome is announced and the keyboard lands somewhere sensible. On
@@ -58,7 +63,6 @@ export function HireForm() {
       trap: String(data.get("trap") ?? ""),
     });
 
-    let unconfigured = false;
     for (const url of ENDPOINTS) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -76,14 +80,13 @@ export function HireForm() {
           form.reset();
           setState("sent");
           setReceipt({ subject });
-          setToast({ text: "message sent", tone: "info" });
+          setToast({ text: translate(lang, "hire.toastSent"), tone: "info" });
           play("success");
           return;
         }
         // 503 = this endpoint exists but has no mail key; the mirror would
         // answer the same, so stop instead of doubling the wait.
         if (res.status === 503) {
-          unconfigured = true;
           break;
         }
       } catch {
@@ -92,23 +95,23 @@ export function HireForm() {
         clearTimeout(timer);
       }
     }
-    setState(unconfigured ? "unconfigured" : "error");
+    setState("error");
     setToast({
-      text: unconfigured ? "form isn't connected — email above works" : "couldn't send — try again",
+      text: translate(lang, "hire.toastError"),
       tone: "error",
     });
     play("error", { emphasis: "subtle" });
   };
 
   return (
-    <section className="hire" aria-label="Contact">
+    <section className="hire" aria-label={translate(lang, "contact.aria")}>
       {receipt ? (
         /* Success: the composer is replaced by its own delivery receipt —
            the mechanism reports its outcome, no overlay needed. */
         <div className="hire__receipt" role="status" aria-live="polite">
           <p className="hire__receipt-line" ref={receiptRef} tabIndex={-1}>
             <span className="hire__receipt-prompt" aria-hidden="true">&gt;</span>{" "}
-            message delivered to {CONTACT_EMAIL}
+            {translate(lang, "hire.delivered", { email: CONTACT_EMAIL })}
           </p>
           {receipt.subject && <p className="hire__receipt-subject">“{receipt.subject}”</p>}
           <button
@@ -120,19 +123,19 @@ export function HireForm() {
               setState("idle");
             }}
           >
-            write another
+            {translate(lang, "hire.again")}
           </button>
         </div>
       ) : (
         <>
-          <p className="hire__intro">Email me — what's on your mind?</p>
+          <p className="hire__intro">{translate(lang, "hire.intro")}</p>
           <form className="hire__form" onSubmit={onSubmit}>
         <div className="hire__row">
-          <span className="hire__label" id="hire-to">to:</span>
+          <span className="hire__label" id="hire-to">{translate(lang, "hire.to")}</span>
           <span className="hire__value" aria-labelledby="hire-to">{CONTACT_EMAIL}</span>
         </div>
         <div className="hire__row">
-          <label className="hire__label" htmlFor="hire-from">from:</label>
+          <label className="hire__label" htmlFor="hire-from">{translate(lang, "hire.from")}</label>
           <input
             className="hire__input"
             id="hire-from"
@@ -145,7 +148,7 @@ export function HireForm() {
           />
         </div>
         <div className="hire__row">
-          <label className="hire__label" htmlFor="hire-subject">subject:</label>
+          <label className="hire__label" htmlFor="hire-subject">{translate(lang, "hire.subjectLabel")}</label>
           <input
             className="hire__input"
             id="hire-subject"
@@ -153,12 +156,12 @@ export function HireForm() {
             type="text"
             required
             maxLength={120}
-            placeholder="What's this about?"
+            placeholder={translate(lang, "hire.subjectPlaceholder")}
             data-cuelume-type
           />
         </div>
         <div className="hire__body">
-          <label className="sr-only" htmlFor="hire-message">message</label>
+          <label className="sr-only" htmlFor="hire-message">{translate(lang, "hire.messageSr")}</label>
           <textarea
             className="hire__textarea"
             id="hire-message"
@@ -166,14 +169,14 @@ export function HireForm() {
             required
             rows={4}
             maxLength={4000}
-            placeholder="We found your profile and have an opportunity that matches your stack…"
+            placeholder={translate(lang, "hire.messagePlaceholder")}
             data-cuelume-type
           />
         </div>
         <div className="hire__foot">
-          <p className="hire__status" role="status" aria-live="polite">{STATUS_TEXT[state]}</p>
+          <p className="hire__status" role="status" aria-live="polite">{statusText(lang, state)}</p>
           <button className="hire__send" type="submit" data-cuelume-tap disabled={state === "sending"}>
-            send
+            {translate(lang, "hire.send")}
           </button>
         </div>
         <input className="hire__trap" type="text" name="trap" tabIndex={-1} autoComplete="off" aria-hidden="true" />

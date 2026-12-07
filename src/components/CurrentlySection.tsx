@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { currentlyFallback, type CurrentlySnapshot } from "../data/currently";
 import { fetchCurrently } from "../lib/currently";
+import { translate, useLang } from "../lib/i18n";
 import { pickWatchPoster, useRecentWatched } from "../lib/traktStore";
 import { Skeleton } from "skullet/react";
 import { CRTScreen } from "./objects/CRTScreen";
@@ -9,40 +10,25 @@ import { RecordPlayer } from "./objects/RecordPlayer";
 
 const REFRESH_MS = 60_000;
 
-function SourceBadge({ source, liveLabel, snapshotLabel }: { source: "live" | "snapshot"; liveLabel: string; snapshotLabel?: string }) {
-  const live = source === "live";
-  return (
-    <span
-      className={`currently-badge${live ? " is-live" : ""}`}
-      title={live ? `Live from ${liveLabel}` : (snapshotLabel ?? "Curated snapshot — connect the API for live data")}
-    >
-      <span aria-hidden="true">{live ? "●" : "○"}</span> {live ? "live" : "snapshot"}
-    </span>
-  );
-}
-
-function CardShell({ label, source, liveLabel, href, linkLabel, state, snapshotLabel, children }: {
+function CardShell({ label, href, linkLabel, state, children }: {
   label: string;
-  source: "live" | "snapshot";
-  liveLabel: string;
   href?: string;
   linkLabel?: string;
   state?: React.ReactNode;
-  snapshotLabel?: string;
   children: React.ReactNode;
 }) {
+  const lang = useLang();
   return (
     <article className="currently-card">
       <div className="currently-card__head">
         <h3>{label}</h3>
-        <SourceBadge source={source} liveLabel={liveLabel} snapshotLabel={snapshotLabel} />
       </div>
       {children}
       <div className="currently-foot">
         <span className="currently-state">{state}</span>
         {href && (
           <a className="currently-link" href={href} target="_blank" rel="noreferrer" data-cuelume-tap>
-            {linkLabel} ↗<span className="sr-only"> (opens in a new tab)</span>
+            {linkLabel} ↗<span className="sr-only"> {translate(lang, "card.openTab")}</span>
           </a>
         )}
       </div>
@@ -51,6 +37,7 @@ function CardShell({ label, source, liveLabel, href, linkLabel, state, snapshotL
 }
 
 export function CurrentlySection() {
+  const lang = useLang();
   const [data, setData] = useState<CurrentlySnapshot>(currentlyFallback);
   const [loading, setLoading] = useState(true);
 
@@ -86,18 +73,15 @@ export function CurrentlySection() {
       : null;
 
   return (
-    <section className="currently section-frame" id="currently" aria-label="Currently">
-      <h2>Currently</h2>
+    <section className="currently section-frame" id="currently" aria-label={translate(lang, "currently.heading")}>
+      <h2>{translate(lang, "currently.heading")}</h2>
       {/* Skullet: fallback data is the measured sample, so the skeleton
           matches the real card layout exactly (no layout shift). */}
-      <Skeleton id="currently" label="Loading currently" loading={loading}>
+      <Skeleton id="currently" label={`${translate(lang, "aria.loading")} ${translate(lang, "currently.heading")}`} loading={loading}>
       <div className="currently-grid">
         <CardShell
-          label="Working"
-          source="snapshot"
-          snapshotLabel="Currently building"
-          liveLabel="CinePrint"
-          state="● in progress"
+          label={translate(lang, "currently.working")}
+          state={translate(lang, "currently.inProgress")}
         >
           <div className="currently-object currently-object--working">
             <img
@@ -108,17 +92,15 @@ export function CurrentlySection() {
           </div>
           <p className="currently-title">CinePrint iOS</p>
           <p className="currently-meta">
-            Alternative movie posters, film art, and vintage ticket prints — in your pocket.
+            {translate(lang, "currently.workingDesc")}
           </p>
         </CardShell>
 
         <CardShell
-          label="Watching"
-          source={data.sources.trakt}
-          liveLabel="Trakt"
+          label={translate(lang, "currently.watching")}
           href={data.watching?.url}
           linkLabel="Trakt"
-          state={data.watching?.isNow ? "● watching now" : undefined}
+          state={data.watching?.isNow ? translate(lang, "currently.watchingNow") : undefined}
         >
           {data.watching ? (
             <>
@@ -137,17 +119,15 @@ export function CurrentlySection() {
               </p>
             </>
           ) : (
-            <p className="currently-empty">Nothing on the watch log yet.</p>
+            <p className="currently-empty">{translate(lang, "currently.emptyWatching")}</p>
           )}
         </CardShell>
 
         <CardShell
-          label="Listening"
-          source={data.sources.spotify}
-          liveLabel="Spotify"
+          label={translate(lang, "currently.listening")}
           href={data.listening?.url}
           linkLabel="Spotify"
-          state={listeningLive ? (data.listening?.isPlaying ? "● playing now" : "❚❚ last played") : undefined}
+          state={listeningLive ? (data.listening?.isPlaying ? translate(lang, "currently.playingNow") : translate(lang, "currently.lastPlayed")) : undefined}
         >
           {data.listening ? (
             <>
@@ -164,24 +144,19 @@ export function CurrentlySection() {
                 {[data.listening.artist, data.listening.album].filter(Boolean).join(" · ")}
               </p>
               <p className="sr-only">
-                {data.listening.isPlaying ? "This track is playing now." : "This track is not currently playing."}
+                {data.listening.isPlaying ? translate(lang, "currently.playingSr") : translate(lang, "currently.notPlayingSr")}
               </p>
             </>
           ) : (
-            <p className="currently-empty">Nothing on the turntable yet.</p>
+            <p className="currently-empty">{translate(lang, "currently.emptyListening")}</p>
           )}
         </CardShell>
 
-        {/* Reading is labelled a snapshot on purpose: the Hardcover shelf is a
-            personal reading state, not a live external stream like Trakt/Spotify. */}
         <CardShell
-          label="Reading"
-          source="snapshot"
-          snapshotLabel="Personal reading snapshot"
-          liveLabel="Hardcover"
+          label={translate(lang, "currently.reading")}
           href={reading?.url}
           linkLabel="Hardcover"
-          state={progressPercent !== null ? `${progressPercent}% read` : undefined}
+          state={progressPercent !== null ? translate(lang, "currently.percentRead", { n: progressPercent }) : undefined}
         >
           {reading ? (
             <>
@@ -192,7 +167,7 @@ export function CurrentlySection() {
               <p className="currently-meta">{reading.author}</p>
             </>
           ) : (
-            <p className="currently-empty">No book on the nightstand yet.</p>
+            <p className="currently-empty">{translate(lang, "currently.emptyReading")}</p>
           )}
         </CardShell>
       </div>

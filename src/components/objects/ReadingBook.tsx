@@ -17,6 +17,7 @@
 
 import { useState } from "react";
 import { books } from "../../data/outsideOfWork";
+import { translate, useLang } from "../../lib/i18n";
 
 const normalize = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -31,6 +32,7 @@ export function ReadingBook({
   progress?: number;
   cover?: string;
 }) {
+  const lang = useLang();
   // Data-driven, never hard-coded: live Hardcover artwork first, then a local
   // asset for the same title. Nothing is invented for the current book.
   const coverSrc = cover ?? books.find((book) => normalize(book.title) === normalize(title))?.src;
@@ -59,9 +61,9 @@ export function ReadingBook({
             <button
               className="book__button"
               type="button"
-              aria-label={peek ? "Tuck the bookmark back in" : "Peek at the bookmark"}
+              aria-label={translate(lang, peek ? "objects.bookmarkTuck" : "objects.bookmarkPeek")}
               aria-pressed={peek}
-              title={peek ? "Tuck in" : "Peek"}
+              title={translate(lang, peek ? "objects.bookmarkTuckShort" : "objects.bookmarkPeekShort")}
               onClick={() => setPeek((p) => !p)}
             />
             <span className="book__shadow" aria-hidden="true" />

@@ -52,15 +52,11 @@ function PlaceholderVisual({ variant, label, index, title }: { variant: SurfaceV
   return (
     <div className="placeholder-visual placeholder-pending" aria-hidden="true">
       <div className="surface-topline">
-        <span>Screenshot pending</span>
         <span>{variant}</span>
       </div>
       <div className="pending-body">
         {index && <span className="pending-index">{index}</span>}
         <span className="pending-title">{title ?? shortLabel(label)}</span>
-      </div>
-      <div className="pending-footer">
-        <span>Real screenshot replaces this surface</span>
       </div>
     </div>
   );

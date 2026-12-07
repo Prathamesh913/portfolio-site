@@ -14,12 +14,15 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import type { Photo } from "../data/outsideOfWork";
 import { ImageLightbox, useImageLightbox, type LightboxEntry } from "./ImageLightbox";
 import { useInViewOnce } from "../lib/useInViewOnce";
+import { translate, useLang } from "../lib/i18n";
+import { effectiveReducedMotion } from "../lib/preferences";
 
 // Fixed, hand-arranged tilt per print (never random), so the line looks hung
 // rather than generated. Cycled if the collection grows.
 const LINE_TILT = [-1.6, 1.2, -0.9, 1.8, -1.3, 1.0, -1.9, 1.5, -1.1];
 
 export function PhotoLine({ photos }: { photos: Photo[] }) {
+  const lang = useLang();
   const trackRef = useRef<HTMLDivElement>(null);
   const dragMoved = useRef(false);
   const momentumRef = useRef(0);
@@ -42,8 +45,7 @@ export function PhotoLine({ photos }: { photos: Photo[] }) {
     const track = trackRef.current;
     if (!track) return;
     const reduced =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      effectiveReducedMotion();
 
     dragMoved.current = false;
     if (momentumRef.current) cancelAnimationFrame(momentumRef.current);
@@ -116,7 +118,7 @@ export function PhotoLine({ photos }: { photos: Photo[] }) {
           ref={trackRef}
           role="list"
           tabIndex={0}
-          aria-label={`Photos: ${photos.length} photographs on a line, drag or scroll sideways`}
+          aria-label={translate(lang, "objects.photosLineAria", { n: photos.length })}
           onPointerDown={onPointerDown}
         >
           {photos.map((photo, i) => (
@@ -138,7 +140,7 @@ export function PhotoLine({ photos }: { photos: Photo[] }) {
                   id={`oow-photo-${i}`}
                   className="polaroid__button"
                   aria-haspopup="dialog"
-                  aria-label={`Open larger view: ${photo.alt}`}
+                  aria-label={translate(lang, "gallery.openAria", { title: photo.alt })}
                   data-cuelume-navigate
                   onClick={() => {
                     if (!dragMoved.current) lightbox.open(i);

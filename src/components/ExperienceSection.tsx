@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { effectiveReducedMotion } from "../lib/preferences";
 import { createPortal } from "react-dom";
 import { play } from "cuelume";
 import { experience, type ExperienceItem } from "../data/profile";
+import { translate, useLang } from "../lib/i18n";
+import { localizeExperience } from "../data/localized";
 
 type ExperienceRecord = ExperienceItem & {
   index: number;
@@ -32,16 +35,6 @@ const SUMMARIES: Record<string, string> = {
   "AmbiTech Healthcare": "Glucometer companion app and healthcare inventory portal.",
 };
 
-const experienceRecords: ExperienceRecord[] = experience.map((item, i) => ({
-  ...item,
-  index: i,
-  code: String(i + 1).padStart(2, "0"),
-  shortOrg: SHORT_ORGS[item.org] ?? item.org,
-  domain: DOMAINS[item.org] ?? `${item.highlights.length} ${item.highlights.length === 1 ? "item" : "items"}`,
-  summaryLine: SUMMARIES[item.org] ?? item.highlights[0]?.replace(/\*\*/g, "") ?? "",
-  deliverableCount: item.highlights.length,
-}));
-
 /** Render `**metric**` spans as emphasized, non-color-only text. */
 function renderEmphasis(text: string): ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
@@ -66,6 +59,7 @@ function ExperienceMemoModal({
   onClose: () => void;
   onSelect: (idx: number) => void;
 }) {
+  const lang = useLang();
   const record = records[index];
   const total = records.length;
   const panelRef = useRef<HTMLElement>(null);
@@ -103,8 +97,7 @@ function ExperienceMemoModal({
     if (closingRef.current) return;
     closingRef.current = true;
     const reduced =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      effectiveReducedMotion();
     if (reduced) {
       onClose();
       return;
@@ -174,7 +167,7 @@ function ExperienceMemoModal({
       className={`exp-modal-backdrop${shown ? " is-shown" : ""}`}
       role="dialog"
       aria-modal="true"
-      aria-label={`Work brief: ${record.org}`}
+      aria-label={translate(lang, "exp.briefAria", { org: record.org })}
       onClick={requestClose}
     >
       <article
@@ -184,7 +177,6 @@ function ExperienceMemoModal({
       >
         <header className="exp-memo-sheet__bar">
           <div className="exp-memo-sheet__meta">
-            <span className="exp-memo-sheet__stamp">WORK BRIEF</span>
             {total > 1 && (
               <span className="exp-memo-sheet__count">
                 {index + 1} / {total}
@@ -196,9 +188,9 @@ function ExperienceMemoModal({
             className="exp-memo-sheet__close"
             data-cuelume-navigate
             onClick={requestClose}
-            aria-label="Close work brief"
+            aria-label={translate(lang, "exp.closeAria")}
           >
-            Close ✕
+            {translate(lang, "exp.close")} ✕
           </button>
         </header>
 
@@ -208,27 +200,29 @@ function ExperienceMemoModal({
         >
           <dl className="exp-memo-sheet__headers">
             <div>
-              <dt>Company</dt>
+              <dt>{translate(lang, "exp.company")}</dt>
               <dd>{record.org}</dd>
             </div>
             <div>
-              <dt>Role</dt>
+              <dt>{translate(lang, "exp.role")}</dt>
               <dd>{record.role}</dd>
             </div>
             <div>
-              <dt>Tenure</dt>
+              <dt>{translate(lang, "exp.tenure")}</dt>
               <dd>{record.period}</dd>
             </div>
             <div>
-              <dt>Scope</dt>
+              <dt>{translate(lang, "exp.scope")}</dt>
               <dd>
-                {record.deliverableCount} {record.deliverableCount === 1 ? "deliverable" : "deliverables"}
+                {record.deliverableCount === 1
+                  ? translate(lang, "exp.oneDeliverable", { n: record.deliverableCount })
+                  : translate(lang, "exp.manyDeliverables", { n: record.deliverableCount })}
               </dd>
             </div>
           </dl>
 
           <div className="exp-memo-sheet__body">
-            <h4>Contributions &amp; Outcomes</h4>
+            <h4>{translate(lang, "exp.contributions")}</h4>
             <ul className="exp-memo-list">
               {record.highlights.map((h) => (
                 <li key={h}>{renderEmphasis(h)}</li>
@@ -237,7 +231,7 @@ function ExperienceMemoModal({
 
             {record.supporting && (
               <div className="exp-memo-note">
-                <span className="exp-memo-note__label">Addendum</span>
+                <span className="exp-memo-note__label">{translate(lang, "exp.addendum")}</span>
                 <p>{renderEmphasis(record.supporting)}</p>
               </div>
             )}
@@ -252,7 +246,7 @@ function ExperienceMemoModal({
               play("ready");
               navigate(prevIdx, "prev");
             }}
-            aria-label={`Previous dossier: ${records[prevIdx].org}`}
+            aria-label={translate(lang, "exp.prevAria", { org: records[prevIdx].org })}
           >
             ← {records[prevIdx].shortOrg}
           </button>
@@ -263,7 +257,7 @@ function ExperienceMemoModal({
               play("ready");
               navigate(nextIdx, "next");
             }}
-            aria-label={`Next dossier: ${records[nextIdx].org}`}
+            aria-label={translate(lang, "exp.nextAria", { org: records[nextIdx].org })}
           >
             {records[nextIdx].shortOrg} →
           </button>
@@ -275,6 +269,21 @@ function ExperienceMemoModal({
 }
 
 export function ExperienceSection() {
+  const lang = useLang();
+  const localizedItems = localizeExperience(lang, experience);
+  const records: ExperienceRecord[] = localizedItems.map((item, i) => ({
+    ...item,
+    index: i,
+    code: String(i + 1).padStart(2, "0"),
+    shortOrg: SHORT_ORGS[item.org] ?? item.org,
+    domain: DOMAINS[item.org] ?? `${item.highlights.length} ${item.highlights.length === 1 ? "item" : "items"}`,
+    summaryLine:
+      item.summaryLine ??
+      SUMMARIES[item.org] ??
+      item.highlights[0]?.replace(/\*\*/g, "") ??
+      "",
+    deliverableCount: item.highlights.length,
+  }));
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
   const activeIdxRef = useRef<number | null>(null);
 
@@ -300,7 +309,7 @@ export function ExperienceSection() {
   return (
     <>
       <div className="exp-sleeve-grid">
-        {experienceRecords.map((item) => (
+        {records.map((item) => (
           <button
             key={item.org}
             id={`exp-sleeve-${item.index}`}
@@ -309,7 +318,7 @@ export function ExperienceSection() {
             data-cuelume-navigate
             onClick={() => openModal(item.index)}
             aria-haspopup="dialog"
-            aria-label={`${item.org} — ${item.role} (${item.period}). ${item.summaryLine} Open work brief`}
+            aria-label={translate(lang, "exp.openAria", { org: item.org, role: item.role, period: item.period, summary: item.summaryLine })}
           >
             {/* Sliding summary card peeking from inside the envelope */}
             <span className="exp-sleeve__insert" aria-hidden="true">
@@ -358,7 +367,7 @@ export function ExperienceSection() {
 
       {activeIdx !== null && (
         <ExperienceMemoModal
-          records={experienceRecords}
+          records={records}
           index={activeIdx}
           onClose={handleClose}
           onSelect={selectModal}

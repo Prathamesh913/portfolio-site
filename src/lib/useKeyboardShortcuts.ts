@@ -1,18 +1,21 @@
 // Keyboard shortcuts for the home page — instruments, not decoration.
 //
 //   t  toggle theme        w  work        a  archive
-//   e  experience          c  contact     ←/→  lightbox images
+//   e  experience          c  contact     o  outside of work
+//   p  preferences panel (owned by Preferences.tsx, which mounts this hook's
+//      sibling listener)    ←/→  lightbox images
 //
 // Deliberately quiet: no modifier chords, nothing hijacked while the visitor
 // is in the lightbox (that dialog owns Escape and the arrows), nothing fired
 // from a text field. Section jumps use the page's own smooth scrolling.
 //
-// The theme flip goes through applyTheme (localStorage + View Transition
-// crossfade) and announces itself, so the lamp toggle stays in sync.
+// The theme flip goes through applyThemePref (localStorage + View Transition
+// crossfade) and announces itself, so the Preferences panel stays in sync.
 
 import { useEffect } from "react";
 import { emitBackdropRipple } from "../components/PlasmaBackdrop";
-import { applyTheme } from "./theme";
+import { translate, useLang } from "./i18n";
+import { applyThemePref } from "./theme";
 
 type SectionKey = "w" | "a" | "e" | "c";
 
@@ -23,7 +26,15 @@ const SECTIONS: Record<SectionKey, string> = {
   c: "#contact",
 };
 
+const SECTION_LABEL_KEYS: Record<SectionKey, "nav.work" | "nav.archive" | "nav.experience" | "nav.contact"> = {
+  w: "nav.work",
+  a: "nav.archive",
+  e: "nav.experience",
+  c: "nav.contact",
+};
+
 export function useKeyboardShortcuts(): void {
+  const lang = useLang();
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -42,26 +53,42 @@ export function useKeyboardShortcuts(): void {
       const key = event.key.toLowerCase();
       if (key === "t") {
         event.preventDefault();
-        const lamp = document.querySelector<HTMLElement>(".lamp-toggle");
-        if (lamp) {
-          const rect = lamp.getBoundingClientRect();
+        const prefToggle = document.querySelector<HTMLElement>(".pref-toggle");
+        if (prefToggle) {
+          const rect = prefToggle.getBoundingClientRect();
           emitBackdropRipple(rect.left + rect.width / 2, rect.top + rect.height / 2, 240, 5);
         }
         const current = document.documentElement.dataset.theme === "light" ? "light" : "dark";
-        applyTheme(current === "light" ? "dark" : "light");
+        applyThemePref(current === "light" ? "dark" : "light");
+        return;
+      }
+      if (key === "o") {
+        // Outside of Work is a route, not a home section — navigate to it.
+        event.preventDefault();
+        window.location.hash = "#/outside";
         return;
       }
       const hash = SECTIONS[key as SectionKey];
       if (hash) {
-        // Only own the key when the section exists on this route; subpages
-        // (case study, outside, system) have no home sections.
+        // Section jumps only exist on the home page. On subpages (case study,
+        // outside, system) don't silently swallow the key — say where the
+        // section lives, via the site's cmdline toast.
         const target = document.querySelector(hash);
-        if (!target) return;
+        if (!target) {
+          event.preventDefault();
+          const label = translate(lang, SECTION_LABEL_KEYS[key as SectionKey]);
+          window.dispatchEvent(
+            new CustomEvent<string>("shortcut-notice", {
+              detail: translate(lang, "shortcut.homeOnly", { section: label }),
+            })
+          );
+          return;
+        }
         event.preventDefault();
         target.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [lang]);
 }

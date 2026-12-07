@@ -23,18 +23,18 @@ export const experience: ExperienceItem[] = [  {
     highlights: [
       "Designed and optimized Corporate Travel for an HR platform serving **400,000+ employees**, enabling live flight and hotel bookings.",
       "Designed and delivered a Checklist Management module from scratch, scaling execution across **180 food courts** and **7,483 facilities** while driving compliance adherence from **50% to over 80%**.",
-      "Led the end-to-end UX process for a Project Management module for construction projects, establishing a fully digitized workflow for templatized execution and real-time operational tracking.",
-      "Designed a Feedback Management System for post-trip employee feedback, providing leadership with real-time operational visibility into travel service quality.",
+      "Led UX for construction project management — schedules, tasks, and progress for each site in one place.",
+      "Post-trip feedback dashboard showing leadership where travel complaints concentrated.",
     ],
     supporting:
-      "Additional contributions: Authored PRDs and application data models, collaborated with engineering through Azure DevOps, and mentored designers on Figma, design systems, and UI/UX practices.",
+      "Also: wrote PRDs, worked with engineering on handoff, mentored junior designers.",
   },
   {
     role: "UI/UX Designer",
     org: "Secoraa",
     period: "Mar 2023 – Nov 2023",
     highlights: [
-      "Architected a scalable sales-enablement mobile application for insurance agents, integrating real-time policy verification into the purchasing workflow.",
+      "Built the sales app for insurance agents, including registration-number vehicle checks during quoting.",
       "Designed a client-facing service request management portal with tracking, automated notifications, and role-based access control.",
       "Led a website redesign and contributed to a mutual fund investment and portfolio management app, improving information architecture and simplifying complex financial workflows.",
     ],

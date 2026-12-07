@@ -3,7 +3,7 @@ export { designProjects } from "./designProjects";
 export { exploreItems } from "./exploreItems";
 export { blogPosts, blogSeries } from "./blogs";
 export { galleryItems } from "./gallery";
-export type { GalleryItem, GalleryImage, GalleryPoint } from "./gallery";
+export type { GalleryItem, GalleryImage } from "./gallery";
 export { currentlyFallback } from "./currently";
 export { GITHUB_USERNAME, githubSample } from "./github";
 export type {

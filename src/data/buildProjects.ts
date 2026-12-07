@@ -12,7 +12,7 @@ export const buildProjects: BuildProject[] = [
     description:
       "A premium digital gallery celebrating custom alternative movie posters and minimalist film art by independent designers. Dynamic search and filtering by title, artist, style, decade, and genre, a cinematic lightbox, and a canvas-based vintage ticket generator — with Notion as the CMS.",
     status: "live",
-    statusLabel: "Live",
+    statusLabel: "",
     year: "2026",
     cover: { src: "/media/build/cineprint-cover.png", alt: "CinePrint project cover", aspectRatio: "16 / 9" },
     gallery: [],
@@ -31,7 +31,7 @@ export const buildProjects: BuildProject[] = [
     description:
       "Search, filter, sort, favorite, and launch games directly — without opening a launcher UI first. Self-contained Quickshell/QML plugin that follows the Omarchy visual and theming system.",
     status: "live",
-    statusLabel: "Live · Open source",
+    statusLabel: "Open source",
     version: "v0.1.0",
     openSource: true,
     year: "2026",
@@ -83,11 +83,11 @@ export const buildProjects: BuildProject[] = [
     title: "Paper Mode",
     tagline: "Paper-like and e-ink-inspired display modes for Omarchy.",
     cardSummary:
-      "Paper-like and e-ink-inspired display modes applied to the whole desktop as real-time GPU shaders.",
+      "E-ink-style display modes for the whole desktop.",
     description:
       "Real-time GPU shaders for the entire display — grayscale, warm paper tones, and high-contrast e-ink effects. Toggle with one click from the bar widget, a preset menu, keyboard shortcuts, or the command line.",
     status: "live",
-    statusLabel: "Live",
+    statusLabel: "",
     year: "2026",
     cover: { src: "/media/build/papermode-cover.png", alt: "Paper Mode project cover", aspectRatio: "16 / 9" },
     gallery: [],

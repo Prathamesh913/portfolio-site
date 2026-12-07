@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { play } from "cuelume";
+import { translate, useLang } from "../lib/i18n";
+import { effectiveReducedMotion } from "../lib/preferences";
 import { emitBackdropRipple } from "./PlasmaBackdrop";
 
 const CARD_SELECTOR = ".currently-card, .github-card, .coll-card, .gallery-card, .exp-sleeve, .skills-card, .toolkit-cell";
@@ -574,10 +576,12 @@ function PixelCastleSprite({ open }: { open: boolean }) {
 }
 
 export function ScrollJumper({ ready = true }: { ready?: boolean }) {
+  const lang = useLang();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    effectiveReducedMotion()
   );
   const [mode, setMode] = useState<GameMode>(() => (wasDismissed() ? "off" : "waiting"));
   const [inviteLanded, setInviteLanded] = useState(false);
@@ -714,7 +718,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
   }, []);
 
   const flashBlocked = useCallback(() => {
-    setBlockedMsg("Finish or exit the game to interact");
+    setBlockedMsg(translate(langRef.current, "game.blocked"));
     if (blockedTimerRef.current !== null) window.clearTimeout(blockedTimerRef.current);
     blockedTimerRef.current = window.setTimeout(() => setBlockedMsg(null), 2200);
     try {
@@ -727,9 +731,13 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onChange = () => setReducedMotion(mq.matches);
+    const onChange = () => setReducedMotion(effectiveReducedMotion());
     mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    window.addEventListener("motion-pref-changed", onChange);
+    return () => {
+      mq.removeEventListener("change", onChange);
+      window.removeEventListener("motion-pref-changed", onChange);
+    };
   }, []);
 
   // After a clear, the contact composer unlocks so the run can end in a hello.
@@ -1161,7 +1169,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
             setScore((s) => s + 200);
             emitBackdropRipple(bx - window.scrollX, by - window.scrollY, 190, 4);
             playCue("success");
-            spawnPop(bx, by - 22, "BUG FIXED +200");
+            spawnPop(bx, by - 22, translate(langRef.current, "game.popBugFixed"));
             if (manualRef.current.active) {
               manualRef.current.grounded = false;
               manualRef.current.vy = STOMP_BOUNCE_VELOCITY;
@@ -1170,7 +1178,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           } else {
             // Side contact is fatal even when standing still — an idle
             // Mario does not get to watch a bug walk through his feet.
-            spawnPop(bx, by - 22, "OUCH!");
+            spawnPop(bx, by - 22, translate(langRef.current, "game.popOuch"));
             triggerGameOver();
           }
         }
@@ -1195,7 +1203,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           setConfettiBurst((b) => (b ?? 0) + 1);
           emitBackdropRipple(fx - window.scrollX, fy - window.scrollY, 260, 5);
           playCue("success");
-          spawnPop(fx - 12, fy - 46, "STAGE CLEAR +500");
+          spawnPop(fx - 12, fy - 46, translate(langRef.current, "game.popStageClear"));
 
           const standX = fx - 14;
           targetCardRef.current = footer;
@@ -1226,7 +1234,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               enteredCastleRef.current = true;
               keysRef.current.left = false;
               keysRef.current.right = false;
-              spawnPop(rightAnchor - 20, fy - 44, "SAY HI!");
+              spawnPop(rightAnchor - 20, fy - 44, translate(langRef.current, "game.popSayHi"));
               focusContactForm();
             }
           } else if (distToCastle > 38) {
@@ -1561,7 +1569,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       manualMovedRef.current = true;
       const target = findDropTarget();
       if (!target) {
-        spawnPop(posRef.current.x, posRef.current.y - 34, "NO FLOOR BELOW");
+        spawnPop(posRef.current.x, posRef.current.y - 34, translate(langRef.current, "game.popNoFloor"));
         playCue("warning");
         return;
       }
@@ -1912,10 +1920,10 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               tabIndex={-1}
               className="jumper-castle__btn"
               onClick={() => focusContactRef.current()}
-              title={stageCleared ? "Enter castle — say hi!" : "Reach the goal flag first"}
+              title={stageCleared ? translate(lang, "game.castleEnter") : translate(lang, "game.castleLocked")}
             >
               <PixelCastleSprite open={stageCleared} />
-              {stageCleared && <span className="jumper-castle__tag">SAY HI</span>}
+              {stageCleared && <span className="jumper-castle__tag">{translate(lang, "game.popSayHi").replace("!", "")}</span>}
             </button>
           </div>
         </>
@@ -1928,20 +1936,20 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         aria-hidden={isPlaying ? "true" : undefined}
       >
         {isInvite && inviteLanded && (
-          <div className="jumper-invite" role="region" aria-label="Mini-game invitation">
-            <span className="jumper-invite__text">Wanna play?</span>
+          <div className="jumper-invite" role="region" aria-label={translate(lang, "game.spritePlayTitle")}>
+            <span className="jumper-invite__text">{translate(lang, "game.invite")}</span>
             <button
               type="button"
               className="jumper-invite__play"
               data-cuelume-tap
               onClick={startPlaying}
             >
-              Play
+              {translate(lang, "game.play")}
             </button>
             <button
               type="button"
               className="jumper-invite__close"
-              aria-label="Dismiss mini-game invitation"
+              aria-label={translate(lang, "game.dismissAria")}
               data-cuelume-tap
               onClick={() => dismissInvite(true)}
             >
@@ -1961,7 +1969,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           className="scroll-jumper__body"
           style={{ transform: `scaleX(${facing})` }}
           onClick={() => (isInvite ? startPlaying() : triggerCelebrateRef.current())}
-          title={isInvite ? "Play mini-game" : "Move: ← → · Jump: ↑ / Space · Drop: ↓ (double-tap)"}
+          title={isInvite ? translate(lang, "game.spritePlayTitle") : translate(lang, "game.spriteTitle")}
         >
           <PixelSprite pose={pose} walkFrame={walkFrame} />
         </button>
@@ -1999,18 +2007,18 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       {isPlaying && (
         <div className="jumper-hud-wrap">
           {stageCleared && summaryOpen && (
-            <section className="jumper-summary" aria-label="Stage clear summary">
+            <section className="jumper-summary" aria-label={translate(lang, "game.summaryAria")}>
               <div className="jumper-summary__head">
-                <span className="jumper-summary__badge">STAGE CLEAR</span>
+                <span className="jumper-summary__badge">{translate(lang, "game.stageClear")}</span>
                 {clearTimeMs !== null && (
                   <span className="jumper-summary__time">{formatRunTime(clearTimeMs)}</span>
                 )}
               </div>
               <p className="jumper-summary__stats">
-                {coinsCollected}/{totalCoins} tokens · {bugsFixed} bugs fixed · {score} pts
+                {translate(lang, "game.summaryStats", { coins: coinsCollected, total: totalCoins, bugs: bugsFixed, score })}
               </p>
               <p className="jumper-summary__hint">
-                Walk into the castle door or click below to say hi.
+                {translate(lang, "game.summaryHint")}
               </p>
               <div className="jumper-summary__actions">
                 <button
@@ -2018,14 +2026,14 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
                   className="jumper-summary__btn jumper-summary__btn--primary"
                   onClick={() => focusContactRef.current()}
                 >
-                  Say hi →
+                  {translate(lang, "game.sayHi")} →
                 </button>
                 <button
                   type="button"
                   className="jumper-summary__btn"
                   onClick={() => resetGameRef.current(true)}
                 >
-                  Play again ↺
+                  {translate(lang, "game.playAgain")} ↺
                 </button>
               </div>
             </section>
@@ -2033,23 +2041,23 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
 
           {dropReady && !stageCleared && !gameOver && (
             <p className="jumper-drop-hint" role="status">
-              No gap ahead? <strong>Double-tap ↓</strong> (or press <kbd>↓</kbd>) to drop to the block below.
+              {translate(lang, "game.dropBefore")} <strong>{translate(lang, "game.dropStrong")}</strong> {translate(lang, "game.dropMid")} <kbd>↓</kbd>{translate(lang, "game.dropAfter")}
             </p>
           )}
 
           {blockedMsg && (
             <p className="jumper-blocked" role="alert">
-              <span aria-hidden="true">🔒</span> {blockedMsg} — press <kbd>Esc</kbd> or tap <strong>✕</strong> to exit.
+              <span aria-hidden="true">🔒</span> {blockedMsg} {translate(lang, "game.blockedBefore")} <kbd>Esc</kbd> {translate(lang, "game.blockedDuring")} <strong>✕</strong> {translate(lang, "game.blockedAfter")}
             </p>
           )}
 
-          <aside className="jumper-hud" aria-label="Mini-game controls and score">
+          <aside className="jumper-hud" aria-label={translate(lang, "game.hudAria")}>
             <div className="jumper-hud__stats">
-              <span className="jumper-hud__stat" title="Tokens collected">
+              <span className="jumper-hud__stat" title={translate(lang, "game.tokensTitle")}>
                 <span className="jumper-hud__coin" aria-hidden="true">प्र</span>
                 {coinsCollected}/{totalCoins}
               </span>
-              <span className="jumper-hud__stat" title="Bugs fixed">
+              <span className="jumper-hud__stat" title={translate(lang, "game.bugsTitle")}>
                 <span className="jumper-hud__dot" aria-hidden="true">●</span>
                 {bugsFixed}
               </span>
@@ -2059,9 +2067,9 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
                   type="button"
                   className="jumper-hud__clear"
                   onClick={() => setSummaryOpen((o) => !o)}
-                  title="Toggle clear summary"
+                  title={translate(lang, "game.clearToggle")}
                 >
-                  CLEAR
+                  {translate(lang, "game.clearShort")}
                 </button>
               )}
             </div>
@@ -2073,11 +2081,11 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               <kbd>↓</kbd>
             </div>
 
-            <div className="jumper-dpad" role="group" aria-label="Touch movement controls">
+            <div className="jumper-dpad" role="group" aria-label={translate(lang, "game.touchControls")}>
               <button
                 type="button"
                 className="jumper-dpad__btn"
-                aria-label="Move left"
+                aria-label={translate(lang, "game.moveLeft")}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   setMoveKeyRef.current("left", true);
@@ -2091,7 +2099,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               <button
                 type="button"
                 className="jumper-dpad__btn"
-                aria-label="Move right"
+                aria-label={translate(lang, "game.moveRight")}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   setMoveKeyRef.current("right", true);
@@ -2105,7 +2113,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               <button
                 type="button"
                 className="jumper-dpad__btn jumper-dpad__btn--jump"
-                aria-label="Jump"
+                aria-label={translate(lang, "game.jump")}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   triggerJumpRef.current();
@@ -2116,8 +2124,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               <button
                 type="button"
                 className="jumper-dpad__btn jumper-dpad__btn--drop"
-                aria-label="Drop to block below (double-tap)"
-                title="Double-tap to drop to the block below"
+                aria-label={translate(lang, "game.dropAria")}
+                title={translate(lang, "game.doubleTapBelow")}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   triggerDropRef.current();
@@ -2132,8 +2140,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
                 type="button"
                 className="jumper-hud__icon"
                 onClick={() => triggerDropRef.current()}
-                aria-label="Drop to block below"
-                title="Drop to block below (↓)"
+                aria-label={translate(lang, "game.dropDown")}
+                title={translate(lang, "game.dropDown")}
               >
                 ↓
               </button>
@@ -2141,8 +2149,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
                 type="button"
                 className="jumper-hud__icon"
                 onClick={() => resetGameRef.current(true)}
-                aria-label="Play again"
-                title="Play again"
+                aria-label={translate(lang, "game.playAgainTitle")}
+                title={translate(lang, "game.playAgainTitle")}
               >
                 ↺
               </button>
@@ -2150,20 +2158,20 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
                 type="button"
                 className="jumper-hud__icon"
                 onClick={exitPlaying}
-                aria-label="Exit game mode"
-                title="Exit game mode (Esc)"
+                aria-label={translate(lang, "game.exitAria")}
+                title={translate(lang, "game.exitTitle")}
               >
                 ✕
               </button>
             </div>
           </aside>
 
-          <div className="jumper-gamepad" role="group" aria-label="Gamepad controls">
-            <div className="jumper-gamepad__dpad" role="group" aria-label="D-pad">
+          <div className="jumper-gamepad" role="group" aria-label={translate(lang, "game.gamepadAria")}>
+            <div className="jumper-gamepad__dpad" role="group" aria-label={translate(lang, "game.dpadAria")}>
               <button
                 type="button"
                 className="jumper-gamepad__dpad-btn jumper-gamepad__dpad-btn--up"
-                aria-label="Jump (D-pad up)"
+                aria-label={translate(lang, "game.jumpDpadAria")}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   triggerJumpRef.current();
@@ -2175,7 +2183,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               <button
                 type="button"
                 className="jumper-gamepad__dpad-btn jumper-gamepad__dpad-btn--left"
-                aria-label="Move left"
+                aria-label={translate(lang, "game.moveLeft")}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -2192,7 +2200,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               <button
                 type="button"
                 className="jumper-gamepad__dpad-btn jumper-gamepad__dpad-btn--right"
-                aria-label="Move right"
+                aria-label={translate(lang, "game.moveRight")}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -2208,8 +2216,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               <button
                 type="button"
                 className="jumper-gamepad__dpad-btn jumper-gamepad__dpad-btn--down"
-                aria-label="Drop down (double-tap)"
-                title="Double-tap to drop"
+                aria-label={translate(lang, "game.dropAria")}
+                title={translate(lang, "game.doubleTapDrop")}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   triggerDropRef.current();
@@ -2223,8 +2231,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               <button
                 type="button"
                 className="jumper-gamepad__btn jumper-gamepad__btn--b"
-                aria-label="Drop down"
-                title="Drop to block below"
+                aria-label={translate(lang, "game.dropDown")}
+                title={translate(lang, "game.dropDown")}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   triggerDropRef.current();
@@ -2236,7 +2244,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               <button
                 type="button"
                 className="jumper-gamepad__btn jumper-gamepad__btn--a"
-                aria-label="Jump"
+                aria-label={translate(lang, "game.jump")}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   triggerJumpRef.current();
@@ -2251,24 +2259,24 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       )}
 
       {isPlaying && gameOver && (
-        <div className="jumper-gameover" role="alertdialog" aria-modal="true" aria-label="Game over">
+        <div className="jumper-gameover" role="alertdialog" aria-modal="true" aria-label={translate(lang, "game.overTitle")}>
           <div className="jumper-gameover__panel">
-            <p className="jumper-gameover__kicker">BUG HIT</p>
-            <h2 className="jumper-gameover__title">GAME OVER</h2>
+            <p className="jumper-gameover__kicker">{translate(lang, "game.overKicker")}</p>
+            <h2 className="jumper-gameover__title">{translate(lang, "game.overTitle")}</h2>
             <p className="jumper-gameover__stats">
-              {String(score).padStart(4, "0")} pts · {coinsCollected}/{totalCoins} tokens · {bugsFixed} fixed
+              {translate(lang, "game.overStats", { score: String(score).padStart(4, "0"), coins: coinsCollected, total: totalCoins, bugs: bugsFixed })}
             </p>
-            <p className="jumper-gameover__hint">Stomp bugs from above — side contact ends the run.</p>
+            <p className="jumper-gameover__hint">{translate(lang, "game.overHint")}</p>
             <div className="jumper-gameover__actions">
               <button
                 type="button"
                 className="jumper-gameover__btn jumper-gameover__btn--primary"
                 onClick={() => resetGameRef.current(true)}
               >
-                ↺ Try again
+                ↺ {translate(lang, "game.tryAgain")}
               </button>
               <button type="button" className="jumper-gameover__btn" onClick={exitPlaying}>
-                ✕ Exit game
+                ✕ {translate(lang, "game.exitGame")}
               </button>
             </div>
           </div>

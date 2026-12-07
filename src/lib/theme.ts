@@ -1,4 +1,8 @@
+import { effectiveReducedMotion } from "./preferences";
 export type Theme = "light" | "dark";
+
+/** Preference-level theme: an explicit choice or follow the OS. */
+export type ThemePref = Theme | "system";
 
 export const STORAGE_KEY = "portfolio-theme";
 
@@ -20,7 +24,27 @@ export function getInitialTheme(): Theme {
   return getStoredTheme() ?? getSystemTheme();
 }
 
-export function applyTheme(theme: Theme): void {
+export function getThemePref(): ThemePref {
+  try {
+    const value = localStorage.getItem(STORAGE_KEY);
+    return value === "light" || value === "dark" || value === "system" ? value : "system";
+  } catch {
+    return "system";
+  }
+}
+
+/** Apply a preference: explicit themes store themselves; "system" stores the
+ *  marker and applies the OS theme now. Live OS following while "system" is
+ *  active is the caller's media listener. */
+export function applyThemePref(pref: ThemePref): void {
+  if (pref === "system") {
+    applyTheme(getSystemTheme(), "system");
+    return;
+  }
+  applyTheme(pref, pref);
+}
+
+export function applyTheme(theme: Theme, storedPref: ThemePref = theme): void {
   const swap = () => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
@@ -35,9 +59,7 @@ export function applyTheme(theme: Theme): void {
       } | undefined;
     }
   ).startViewTransition;
-  const reduced =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = effectiveReducedMotion();
   if (!reduced && typeof vt === "function") {
     const transition = vt.call(document, swap);
     // A second toggle (or a resize) aborts the previous transition. That is
@@ -48,7 +70,7 @@ export function applyTheme(theme: Theme): void {
     swap();
   }
   try {
-    localStorage.setItem(STORAGE_KEY, theme);
+    localStorage.setItem(STORAGE_KEY, storedPref);
   } catch {
     // Private mode — theme still applies for this session.
   }
@@ -66,4 +88,5 @@ export function applyTheme(theme: Theme): void {
   // after the browser captures the old state, so dataset.theme is still the
   // previous value at this point — which made the toggle revert its own click.
   window.dispatchEvent(new CustomEvent<Theme>("theme-changed", { detail: theme }));
+  window.dispatchEvent(new CustomEvent<ThemePref>("theme-pref-changed", { detail: storedPref }));
 }

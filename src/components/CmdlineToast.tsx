@@ -39,3 +39,20 @@ export function CmdlineToast({ message }: { message: ToastMessage }) {
     document.body
   );
 }
+
+/** Listener for one-off notices dispatched as `shortcut-notice` window events
+ *  (detail: the text). Mounted once via SiteHeader so it works on every
+ *  route; renders through CmdlineToast above. */
+export function ShortcutNotice() {
+  const [message, setMessage] = useState<ToastMessage>(null);
+
+  useEffect(() => {
+    const onNotice = (event: Event) => {
+      setMessage({ text: (event as CustomEvent<string>).detail, tone: "info" });
+    };
+    window.addEventListener("shortcut-notice", onNotice);
+    return () => window.removeEventListener("shortcut-notice", onNotice);
+  }, []);
+
+  return <CmdlineToast message={message} />;
+}

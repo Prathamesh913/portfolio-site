@@ -10,6 +10,7 @@
 // toggle, so the card never breaks.
 
 import { useEffect, useId, useRef, useState } from "react";
+import { translate, useLang } from "../../lib/i18n";
 import {
   loadSpotifyEmbed,
   spotifyUriFromUrl,
@@ -52,6 +53,7 @@ export function RecordPlayer({
   /** open.spotify.com track/episode URL — played when the tonearm is clicked. */
   trackUrl?: string;
 }) {
+  const lang = useLang();
   const uid = useId().replace(/:/g, "");
   const labelClip = `deck-label-${uid}`;
   const gloss = `deck-gloss-${uid}`;
@@ -424,10 +426,10 @@ export function RecordPlayer({
       <button
         className="deck__arm-button"
         type="button"
-        aria-label={visualPlaying ? "Pause music" : "Play music"}
+        aria-label={translate(lang, visualPlaying ? "objects.pauseMusic" : "objects.playMusic")}
         aria-pressed={visualPlaying}
         aria-describedby={playerDescription}
-        title={visualPlaying ? "Pause" : "Play the song"}
+        title={translate(lang, visualPlaying ? "objects.pause" : "objects.playSong")}
         onMouseEnter={() => {
           ensureEmbed().catch(() => {});
         }}

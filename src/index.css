@@ -17,7 +17,7 @@
   --primary: var(--accent-primary);
   --primary-deep: var(--accent-primary-hover);
   --info: var(--accent-secondary);
-  --font: "Allo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "Allo", "Noto Sans Devanagari", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --sans: "Allo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius: 8px;
   /* Motion — documented and consumed by #/system, adopted by newer rules. */
@@ -155,16 +155,8 @@ img { max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
 
-.skip-link {
-  position: fixed; z-index: 100; top: 0.75rem; left: 0.75rem;
-  padding: 0.6rem 0.9rem; color: #fff; background: var(--primary);
-  font-size: 0.8rem; font-weight: 700; border-radius: var(--radius);
-  transform: translateY(-160%); transition: transform 180ms ease;
-}
-.skip-link:focus { transform: translateY(0); }
-
 /* Quiet top-edge scroll progress: 2px accent hairline. scaleX-only so it
-   stays on the compositor; sits below overlays (skip link, lightbox). */
+   stays on the compositor; sits below overlays (lightbox). */
 .scroll-progress {
   position: fixed; z-index: 90; top: 0; left: 0; right: 0; height: 2px;
   background: var(--primary);
@@ -208,7 +200,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
 .reveal.is-inview { opacity: 1; translate: 0 0; }
 
 /* Display / label voice — unified on Allo across headings, controls, and body */
-.wordmark, .site-nav, .skip-link,
+.wordmark, .site-nav,
 .intro h1, .work h2, .currently h2, .github h2, .recently h2, .outside-of-work h2, .smaller h2, .experience h2, .skills h2, .toolkit h2, .outside h2,
 .work-row h3, .smaller-row h3, .skills-card__title,
 .work-status, .smaller-status, .now-ticker__label, .btn-primary {
@@ -227,16 +219,23 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
 .site-nav a { position: relative; padding-bottom: 0.15rem; border-bottom: 2px solid transparent; transition: color 150ms ease, border-color 150ms ease; }
 .site-nav a:hover { color: var(--ink); }
 .site-nav a.is-active { color: var(--ink); border-bottom-color: var(--primary); }
+/* Nav grouping: hairline before the separate Outside page, and a hairline
+   before the utility toggles so links and controls stop reading as one row. */
+.site-nav__sep { display: inline-flex; flex: 0 0 auto; align-items: center; margin-inline: -0.35rem; }
+.site-nav__sep::before { content: ""; width: 1px; height: 1rem; background: var(--border); }
+.nav-menu-panel .site-nav__sep { display: none; }
+.site-header__group > .site-nav { padding-right: 1.1rem; border-right: 1px solid var(--border); }
 
-/* Shortcut hint — hovering (or keyboard-focusing) a nav link or the theme
-   lamp surfaces the key that jumps there, so the shortcuts teach themselves.
+/* Shortcut hint — hovering (or keyboard-focusing) a nav link or the
+   Preferences button surfaces the key that jumps there, so the shortcuts
+   teach themselves.
    CSS-only via attr(); announced to AT through aria-keyshortcuts. Gated on
    hover capability alone — touch browsers report hover:none (and would show
    sticky hints), while a mouse/trackpad reports hover:hover even on hybrids
    where pointer:fine can lag, so that extra condition only cost coverage. */
 @media (hover: hover) {
   .site-nav a[data-shortcut]::after,
-  .lamp-toggle[data-shortcut]::after {
+  .pref-toggle[data-shortcut]::after {
     content: "press " attr(data-shortcut);
     position: absolute; z-index: 60;
     top: calc(100% + 0.5rem); left: 50%;
@@ -252,15 +251,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   }
   .site-nav a[data-shortcut]:hover::after,
   .site-nav a[data-shortcut]:focus-visible::after,
-  .lamp-toggle[data-shortcut]:hover::after,
-  .lamp-toggle[data-shortcut]:focus-visible::after { opacity: 1; translate: -50% 0; }
-  /* The lamp sits at the right edge — keep its hint inside the viewport. */
-  .lamp-toggle[data-shortcut]::after { left: auto; right: 0; translate: 0 2px; }
-  .lamp-toggle[data-shortcut]:hover::after,
-  .lamp-toggle[data-shortcut]:focus-visible::after { translate: 0 0; }
+  .pref-toggle[data-shortcut]:hover::after,
+  .pref-toggle[data-shortcut]:focus-visible::after { opacity: 1; translate: -50% 0; }
+  /* The Preferences button sits at the right edge — keep its hint inside the viewport. */
+  .pref-toggle[data-shortcut]::after { left: auto; right: 0; translate: 0 2px; }
+  .pref-toggle[data-shortcut]:hover::after,
+  .pref-toggle[data-shortcut]:focus-visible::after { translate: 0 0; }
 }
 
-/* Mobile nav menu — name + theme toggle stay visible, links collapse behind an icon */
+/* Mobile nav menu — name + Preferences button stay visible, links collapse behind an icon */
 .nav-menu { position: relative; display: none; }
 .nav-menu-btn {
   appearance: none; display: inline-flex; align-items: center; justify-content: center;
@@ -302,60 +301,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
 @media (max-width: 600px) {
   .site-nav { display: none; }
   .nav-menu { display: block; }
-}
-
-/* Lamp theme toggle — pendant lamp, ON in dark, OFF in light */
-.lamp-toggle {
-  position: relative;
-  appearance: none; display: inline-grid; place-items: center; flex: 0 0 auto;
-  width: 2.5rem; height: 2.5rem; padding: 0; cursor: pointer;
-  border: 0; border-radius: 10px;
-  background: transparent; color: var(--ink-soft);
-  transition: color 150ms ease, transform 150ms ease;
-}
-.lamp-toggle:hover { color: var(--accent-primary); transform: translateY(-1px); }
-.lamp-toggle:active { transform: translateY(0) scale(0.96); }
-.lamp-toggle svg { width: 1.4rem; height: 1.4rem; display: block; overflow: visible; }
-.lamp-stroke { stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; fill: none; }
-.lamp-shade {
-  fill: var(--element); stroke: currentColor; stroke-width: 1.5;
-  stroke-linejoin: round; transition: fill 200ms ease;
-}
-.lamp-toggle.is-on .lamp-shade { fill: #2b1a12; }
-:root[data-theme="light"] .lamp-toggle.is-on .lamp-shade { fill: #e9ebee; }
-.lamp-glow { fill: var(--accent-primary); opacity: 0; transition: opacity 250ms ease; }
-.lamp-toggle.is-on .lamp-glow { opacity: 0.28; transition-delay: 70ms; }
-.lamp-bulb {
-  fill: transparent; stroke: currentColor; stroke-width: 1.5;
-  transition: fill 200ms ease, stroke 200ms ease;
-}
-.lamp-toggle.is-on .lamp-bulb { fill: #ffc46b; stroke: #ffc46b; }
-.lamp-knob { fill: currentColor; opacity: 0.7; }
-.lamp-pull { transition: transform 150ms ease; }
-.lamp-toggle:active .lamp-pull { transform: translateY(1px); }
-.lamp-toggle:active .lamp-knob { transform: translateY(1px); }
-.lamp-rays { stroke: var(--accent-primary); stroke-width: 1.5; stroke-linecap: round; opacity: 0; transition: opacity 250ms ease; }
-.lamp-toggle.is-on .lamp-rays { opacity: 1; transition-delay: 70ms; }
-
-/* Sound toggle — speaker with live waves; a slash appears when muted */
-.sound-toggle {
-  position: relative;
-  appearance: none; display: inline-grid; place-items: center; flex: 0 0 auto;
-  width: 2.5rem; height: 2.5rem; padding: 0; cursor: pointer;
-  border: 0; border-radius: 10px;
-  background: transparent; color: var(--ink-soft);
-  transition: color 150ms ease, transform 150ms ease;
-}
-.sound-toggle:hover { color: var(--accent-primary); transform: translateY(-1px); }
-.sound-toggle:active { transform: translateY(0) scale(0.96); }
-.sound-toggle svg { width: 1.4rem; height: 1.4rem; display: block; }
-.sound-toggle__wave { opacity: 0; transition: opacity 200ms ease; }
-.sound-toggle.is-on .sound-toggle__wave { opacity: 1; }
-.sound-toggle__slash { opacity: 1; transition: opacity 200ms ease; }
-.sound-toggle.is-on .sound-toggle__slash { opacity: 0; }
-
-@media (max-width: 600px) {
-  .sound-toggle { width: 2.25rem; height: 2.25rem; }
 }
 
 /* Intro */
@@ -1667,7 +1612,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
 @media (max-width: 600px) {
   .intro { padding-top: 2rem; }
   .site-header__group { gap: 0.6rem; }
-  .lamp-toggle { width: 2.25rem; height: 2.25rem; }
+  .pref-toggle { width: 2.25rem; height: 2.25rem; }
   .work-row__head, .smaller-row__head { gap: 0.35rem; }
   .exp-modal-backdrop { padding: 0.75rem; }
   .exp-memo-sheet { padding: 1rem 1rem; border-radius: 10px; }
@@ -1683,7 +1628,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
-  .lamp-toggle.is-on .lamp-glow, .lamp-toggle.is-on .lamp-rays { transition-delay: 0ms; }
   .coll-media--link:hover .coll-cover,
   .coll-media--link:focus-visible .coll-cover { transform: none; }
   .exp-sleeve,
@@ -1741,8 +1685,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   margin: 0; font-family: var(--font); font-size: 0.72rem; font-weight: 700;
   color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em;
 }
-.currently-badge { font-family: var(--font); font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
-.currently-badge.is-live { color: var(--info); }
 .currently-title {
   margin: 0.65rem 0 0; font-family: var(--font); font-size: 0.95rem; font-weight: 700;
   letter-spacing: -0.01em; line-height: 1.35; overflow-wrap: break-word;
@@ -3421,9 +3363,13 @@ body.is-game-playing.is-game-cleared #contact .hire * {
   transition: color var(--dur-fast) ease, background var(--dur-fast) ease;
 }
 .sys-toc a:hover { color: var(--primary); background: var(--element); }
+.sys-toc a.is-active { color: var(--primary); background: var(--element); }
 
 .sys-section { margin-top: 2.75rem; scroll-margin-top: 3.25rem; }
 .sys-section__head { border-top: 1px solid var(--border); padding-top: 1.1rem; }
+/* The sticky TOC already carries a bottom border — the first section head
+   would double it. */
+.sys-section:first-of-type .sys-section__head { border-top: 0; }
 .sys-section__head h2 {
   margin: 0; font-family: var(--font); font-size: 0.85rem; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.1em; color: var(--primary);
@@ -3719,3 +3665,161 @@ body.is-game-playing.is-game-cleared #contact .hire * {
 .cs-extlink:active { transform: scale(0.97); }
 .cs-extlink--primary { background: var(--primary); border-color: var(--primary); color: var(--bg); }
 .cs-extlink--primary:hover { background: var(--primary-deep); border-color: var(--primary-deep); color: var(--bg); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   PREFERENCES — one header button, one panel.
+   Language / theme / sound / motion / text size / backdrop / contrast /
+   links / focus. Interactive states mirror the existing toggle buttons.
+   ══════════════════════════════════════════════════════════════════════════ */
+.pref { position: relative; display: inline-flex; flex: none; }
+.pref-toggle {
+  position: relative;
+  appearance: none; display: inline-grid; place-items: center; flex: 0 0 auto;
+  width: 2.5rem; height: 2.5rem; padding: 0; cursor: pointer;
+  border: 0; border-radius: 10px;
+  background: transparent; color: var(--ink-soft);
+  transition: color 150ms ease, transform 150ms ease;
+}
+.pref-toggle:hover { color: var(--accent-primary); transform: translateY(-1px); }
+.pref-toggle:active { transform: translateY(0) scale(0.96); }
+.pref-toggle svg { width: 1.4rem; height: 1.4rem; display: block; overflow: visible; }
+
+.pref-panel {
+  position: absolute; right: 0; top: calc(100% + 0.55rem); z-index: 120;
+  width: min(18.5rem, calc(100vw - 2rem));
+  padding: 0.9rem 1rem 1rem;
+  background: var(--panel); color: var(--ink-soft);
+  border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  transform-origin: top right;
+  transition:
+    opacity 180ms var(--ease-house),
+    transform 180ms var(--ease-house);
+}
+@starting-style {
+  .pref-panel { opacity: 0; transform: scale(0.97); }
+}
+.pref-panel.is-closing {
+  opacity: 0;
+  transform: scale(0.98);
+  pointer-events: none;
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+.pref-panel__head {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding-bottom: 0.6rem; margin-bottom: 0.35rem;
+  font-family: var(--font); font-size: 0.78rem; font-weight: 700; color: var(--ink);
+}
+.pref-panel__close {
+  appearance: none; cursor: pointer;
+  min-width: 2rem; min-height: 2rem;
+  padding: 0.35rem 0.55rem; border: 0; border-radius: 5px;
+  background: transparent; color: var(--muted); font-family: var(--font); font-size: 0.8rem;
+  transition: color 150ms ease;
+}
+.pref-panel__close:hover { color: var(--ink); }
+
+.pref-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.8rem;
+  padding: 0.5rem 0;
+}
+.pref-row + .pref-row { border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
+.pref-row__label { font-size: 0.8rem; color: var(--ink-soft); }
+.pref-seg {
+  display: inline-flex; flex: none;
+  border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  background: var(--element);
+}
+.pref-seg__btn {
+  appearance: none; cursor: pointer;
+  min-height: 2rem;
+  padding: 0.45rem 0.6rem;
+  border: 0; border-left: 1px solid var(--border);
+  background: transparent; color: var(--muted);
+  font-family: var(--font); font-size: 0.7rem; font-weight: 700;
+  transition: background 150ms ease, color 150ms ease;
+}
+.pref-seg__btn:first-child { border-left: 0; }
+.pref-seg__btn:hover { color: var(--ink); }
+.pref-seg__btn.is-selected { background: var(--accent-primary-muted); color: var(--primary); }
+.pref-seg__btn:focus-visible, .pref-switch:focus-visible, .pref-panel__close:focus-visible, .pref-toggle:focus-visible {
+  outline: 2px solid var(--primary); outline-offset: 2px;
+}
+.pref-switch {
+  appearance: none; cursor: pointer; position: relative; flex: none;
+  width: 2.6rem; height: 1.5rem; padding: 0;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--element);
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.pref-switch__knob {
+  position: absolute; top: 50%; left: 0.22rem;
+  width: 0.95rem; height: 0.95rem; border-radius: 50%;
+  background: var(--muted);
+  transform: translateY(-50%);
+  transition: left 160ms cubic-bezier(0.23, 1, 0.32, 1), background 150ms ease;
+}
+.pref-switch.is-on { background: var(--accent-primary-muted); border-color: var(--primary); }
+.pref-switch.is-on .pref-switch__knob { left: calc(100% - 1.17rem); background: var(--primary); }
+
+@media (max-width: 600px) {
+  .pref-panel {
+    position: fixed; right: 1rem; top: 4.5rem;
+    width: min(18.5rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+  }
+}
+
+/* Text size preference — whole UI scales from the root. */
+:root[data-text-size="112"] { font-size: 112%; }
+:root[data-text-size="125"] { font-size: 125%; }
+
+/* High-contrast token sets (independent of the light/dark base theme). */
+:root[data-contrast="high"] {
+  --bg: #000000; --panel: #0d0d0d; --element: #1a1a1a; --border: #8a8a8a;
+  --ink: #ffffff; --ink-soft: #f2f2f2; --muted: #d9d9d9;
+  --accent-primary: #ff8a4c; --accent-primary-hover: #ffa06e;
+  --accent-secondary: #8fc0ff; --accent-secondary-hover: #a9cfff;
+  --accent-primary-muted: rgba(255, 138, 76, 0.28);
+  --accent-secondary-muted: rgba(143, 192, 255, 0.28);
+  --shadow: none;
+  --primary: #ff8a4c; --primary-deep: #ffa06e; --info: #8fc0ff;
+  color-scheme: dark;
+}
+:root[data-theme="light"][data-contrast="high"] {
+  --bg: #ffffff; --panel: #ffffff; --element: #e8e8e8; --border: #595959;
+  --ink: #000000; --ink-soft: #111111; --muted: #333333;
+  --accent-primary: #b33a00; --accent-primary-hover: #8f2d00;
+  --accent-secondary: #004fa3; --accent-secondary-hover: #003d7d;
+  --accent-primary-muted: rgba(179, 58, 0, 0.18);
+  --accent-secondary-muted: rgba(0, 79, 163, 0.16);
+  --shadow: none;
+  --primary: #b33a00; --primary-deep: #8f2d00; --info: #004fa3;
+  color-scheme: light;
+}
+
+/* Underline-links preference. */
+:root[data-links="underline"] a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Strong-focus preference. */
+:root[data-focus="strong"] :focus-visible {
+  outline: 3px solid var(--primary) !important;
+  outline-offset: 3px !important;
+}
+
+/* Manual reduced-motion override: mirrors the OS media-query collapse for
+   transitions/animations; JS-driven motion checks effectiveReducedMotion(). */
+:root[data-motion-pref="reduced"] *,
+:root[data-motion-pref="reduced"] *::before,
+:root[data-motion-pref="reduced"] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}

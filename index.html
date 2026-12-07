@@ -31,6 +31,31 @@
         }
         document.documentElement.dataset.theme = t;
         document.documentElement.style.colorScheme = t;
+        // Language: stored choice, else browser language, else English.
+        var lg = localStorage.getItem("portfolio-lang");
+        if (lg !== "mr" && lg !== "hi") {
+          var nav = (navigator.language || "en").toLowerCase().split("-")[0];
+          lg = nav === "mr" || nav === "hi" ? nav : "en";
+        }
+        document.documentElement.lang = lg;
+        if (lg !== "en" && !document.getElementById("devanagari-font")) {
+          var fl = document.createElement("link");
+          fl.id = "devanagari-font"; fl.rel = "stylesheet";
+          fl.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap";
+          document.head.appendChild(fl);
+        }
+        // Display preferences (Preferences panel): applied pre-paint so
+        // there is no flash of wrong size/contrast/motion behaviour.
+        var root = document.documentElement;
+        var motionPref = localStorage.getItem("portfolio-motion");
+        if (motionPref === "reduced" || motionPref === "full") root.dataset.motionPref = motionPref;
+        var textSize = localStorage.getItem("portfolio-text-size");
+        if (textSize === "112" || textSize === "125") root.dataset.textSize = textSize;
+        var backdropPref = localStorage.getItem("portfolio-backdrop");
+        if (backdropPref === "calm" || backdropPref === "off") root.dataset.backdrop = backdropPref;
+        if (localStorage.getItem("portfolio-contrast") === "high") root.dataset.contrast = "high";
+        if (localStorage.getItem("portfolio-links") === "underline") root.dataset.links = "underline";
+        if (localStorage.getItem("portfolio-focus") === "strong") root.dataset.focus = "strong";
         // Keep the OS chrome (status bar / toolbar) the same as the page
         // background — never the brand accent.
         var m = document.querySelector('meta[name="theme-color"]');

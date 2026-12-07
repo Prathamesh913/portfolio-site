@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { play } from "cuelume";
+import { translate, useLang } from "../lib/i18n";
+import { effectiveReducedMotion } from "../lib/preferences";
 
 // Shared lightbox used by both the Archive gallery and case-study images.
 // Each caller supplies its own entry set and trigger buttons, so navigation
@@ -27,6 +29,7 @@ export function ImageLightbox({
   onClose: () => void;
   onNavigate: (index: number) => void;
 }) {
+  const lang = useLang();
   const entry = entries[index];
   const dialogRef = useRef<HTMLDivElement>(null);
   const hasMany = entries.length > 1;
@@ -55,8 +58,7 @@ export function ImageLightbox({
     if (closingRef.current) return;
     closingRef.current = true;
     const reduced =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      effectiveReducedMotion();
     if (reduced) {
       onClose();
       return;
@@ -102,13 +104,13 @@ export function ImageLightbox({
       className={`gallery-lightbox${shown ? " is-shown" : ""}`}
       role="dialog"
       aria-modal="true"
-      aria-label={`Image viewer: ${entry.title ?? entry.alt}`}
+      aria-label={translate(lang, "lightbox.viewerAria", { title: entry.title ?? entry.alt })}
       onClick={requestClose}
     >
       <div className="gallery-lightbox__panel" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
         <div className="gallery-lightbox__bar">
           {hasMany && <p className="gallery-lightbox__count">{index + 1} / {entries.length}</p>}
-          <button type="button" className="gallery-lightbox__btn" onClick={requestClose} aria-label="Close larger view" data-cuelume-navigate>Close ✕</button>
+          <button type="button" className="gallery-lightbox__btn" onClick={requestClose} aria-label={translate(lang, "lightbox.closeAria")} data-cuelume-navigate>{translate(lang, "lightbox.close")} ✕</button>
         </div>
         <img
           className="gallery-lightbox__img"
@@ -140,7 +142,7 @@ export function ImageLightbox({
                 play("ready");
                 onNavigate(prevIndex);
               }}
-              aria-label={`Previous: ${entries[prevIndex].title ?? entries[prevIndex].alt}`}
+              aria-label={translate(lang, "lightbox.prevAria", { title: entries[prevIndex].title ?? entries[prevIndex].alt })}
             >
               ← Prev
             </button>
@@ -151,7 +153,7 @@ export function ImageLightbox({
                 play("ready");
                 onNavigate(nextIndex);
               }}
-              aria-label={`Next: ${entries[nextIndex].title ?? entries[nextIndex].alt}`}
+              aria-label={translate(lang, "lightbox.nextAria", { title: entries[nextIndex].title ?? entries[nextIndex].alt })}
             >
               Next →
             </button>

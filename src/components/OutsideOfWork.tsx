@@ -5,12 +5,14 @@ import { PhotoLine } from "./PhotoLine";
 import { GoToTop, ScrollProgress, SiteHeader } from "./SiteHeader";
 import { books, photos, youtubeChannel, youtubeVideos } from "../data/outsideOfWork";
 import { SkeletonUntilView } from "../lib/skullet";
+import { translate, useLang } from "../lib/i18n";
 
 function PhotosBlock() {
+  const lang = useLang();
   return (
     <section className="oow-block oow-photos-block" aria-labelledby="oow-photos">
-      <h3 id="oow-photos">Photos</h3>
-      <SkeletonUntilView id="oow-photos" label="Loading photos">
+      <h3 id="oow-photos">{translate(lang, "oow.photosHeading")}</h3>
+      <SkeletonUntilView id="oow-photos" label={translate(lang, "oow.loadingPhotos")}>
         <PhotoLine photos={photos} />
       </SkeletonUntilView>
     </section>
@@ -18,10 +20,11 @@ function PhotosBlock() {
 }
 
 function BooksBlock() {
+  const lang = useLang();
   return (
     <section className="oow-block" aria-labelledby="oow-books">
-      <h3 id="oow-books">Books I've Read</h3>
-      <SkeletonUntilView id="oow-books" label="Loading books">
+      <h3 id="oow-books">{translate(lang, "oow.booksHeading")}</h3>
+      <SkeletonUntilView id="oow-books" label={translate(lang, "oow.loadingBooks")}>
         <Bookshelf />
       </SkeletonUntilView>
     </section>
@@ -29,16 +32,17 @@ function BooksBlock() {
 }
 
 function YouTubeBlock() {
+  const lang = useLang();
   return (
     <section className="oow-block" aria-labelledby="oow-youtube">
       <div className="oow-block__head">
-        <h3 id="oow-youtube">My YouTube</h3>
+        <h3 id="oow-youtube">{translate(lang, "oow.youtubeHeading")}</h3>
         <a className="oow-block__link" href={youtubeChannel.url} target="_blank" rel="noreferrer">
-          View my channel ↗<span className="sr-only">: {youtubeChannel.name} (opens in a new tab)</span>
+          {translate(lang, "oow.viewChannel")} ↗<span className="sr-only">: {youtubeChannel.name} {translate(lang, "card.openTab")}</span>
         </a>
       </div>
-      <p className="oow-block__note">Things I've made and shared.</p>
-      <SkeletonUntilView id="oow-youtube" label="Loading videos">
+      <p className="oow-block__note">{translate(lang, "oow.note")}</p>
+      <SkeletonUntilView id="oow-youtube" label={translate(lang, "oow.loadingVideos")}>
       <div className="oow-videos">
         {youtubeVideos.map((video) => (
           <a
@@ -57,13 +61,13 @@ function YouTubeBlock() {
                 loading="lazy"
                 decoding="async"
               />
-              <span className="oow-video__kind">{video.kind === "short" ? "Short" : "Video"}</span>
+              <span className="oow-video__kind">{video.kind === "short" ? translate(lang, "oow.short") : translate(lang, "oow.video")}</span>
             </span>
             <span className="oow-video__body">
               {video.title ? (
                 <span className="oow-video__title">{video.title}</span>
               ) : (
-                <span className="oow-video__title oow-video__title--short">Short</span>
+                <span className="oow-video__title oow-video__title--short">{translate(lang, "oow.short")}</span>
               )}
               {video.tags && (
                 <span className="oow-video__tags">
@@ -73,7 +77,7 @@ function YouTubeBlock() {
                 </span>
               )}
             </span>
-            <span className="sr-only">(opens in a new tab)</span>
+            <span className="sr-only">{translate(lang, "card.openTab")}</span>
           </a>
         ))}
       </div>
@@ -83,12 +87,11 @@ function YouTubeBlock() {
 }
 
 export function OutsideOfWork() {
+  const lang = useLang();
   return (
-    <section className="outside-of-work section-frame" aria-label="Outside of work">
-      <h2>Outside of Work <span className="section-count">{books.length} books · {photos.length} photos · {youtubeVideos.length} videos</span></h2>
-      <p className="oow-intro">
-        A collection of things I enjoy outside of design — what I watch, photograph, read, and create.
-      </p>
+    <section className="outside-of-work section-frame" aria-label={translate(lang, "oow.title")}>
+      <h2>{translate(lang, "oow.title")} <span className="section-count">{translate(lang, "oow.counts", { b: books.length, p: photos.length, v: youtubeVideos.length })}</span></h2>
+      <p className="oow-intro">{translate(lang, "oow.intro")}</p>
 
       <RecentlyWatched />
 
@@ -100,42 +103,40 @@ export function OutsideOfWork() {
 }
 
 export function OutsideOfWorkPage() {
+  const lang = useLang();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    document.title = "Outside of Work — Prathamesh";
+    document.title = `${translate(lang, "oow.title")} — Prathamesh`;
     window.scrollTo(0, 0);
     headingRef.current?.focus({ preventScroll: true });
-  }, []);
+  }, [lang]);
 
   return (
     <div className="site-shell oow-page">
       <ScrollProgress />
       <GoToTop />
-      <a className="skip-link" href="#oow-content">Skip to content</a>
 
       <SiteHeader
         wordmarkHref="#/"
-        wordmarkLabel="Back to Prathamesh home"
+        wordmarkLabel={translate(lang, "aria.homeBack")}
         wordmarkText={<>← prathamesh</>}
-        navLabel="Secondary navigation"
+        navLabel={translate(lang, "nav.secondary")}
       >
-        <a href="#oow-watching">watching</a>
-        <a href="#oow-photos">photos</a>
-        <a href="#oow-books">books</a>
-        <a href="#oow-youtube">youtube</a>
+        <a href="#oow-watching">{translate(lang, "oow.watching")}</a>
+        <a href="#oow-photos">{translate(lang, "oow.photos")}</a>
+        <a href="#oow-books">{translate(lang, "oow.books")}</a>
+        <a href="#oow-youtube">{translate(lang, "oow.youtube")}</a>
       </SiteHeader>
 
       <main id="main-content">
         <header className="cs-header section-frame">
-          <p className="cs-kicker">Personal archive</p>
-          <h1 ref={headingRef} tabIndex={-1}>Outside of Work</h1>
+          <p className="cs-kicker">{translate(lang, "oow.kicker")}</p>
+          <h1 ref={headingRef} tabIndex={-1}>{translate(lang, "oow.title")}</h1>
           <p className="cs-meta">
-            {books.length} books · {photos.length} photos · {youtubeVideos.length} videos
+            {translate(lang, "oow.counts", { b: books.length, p: photos.length, v: youtubeVideos.length })}
           </p>
-          <p className="cs-summary">
-            A collection of things I enjoy outside of design — what I watch, photograph, read, and create.
-          </p>
+          <p className="cs-summary">{translate(lang, "oow.intro")}</p>
         </header>
 
         <div className="outside-of-work section-frame" id="oow-content" tabIndex={-1}>
@@ -149,9 +150,9 @@ export function OutsideOfWorkPage() {
 
         <footer className="site-footer section-frame">
           <p>
-            <a href="#/">← back to portfolio</a>
+            <a href="#/">← {translate(lang, "oow.back")}</a>
           </p>
-          <p className="footer-meta">© 2026 Prathamesh · <a href="#oow-content">top ↑</a></p>
+          <p className="footer-meta">© 2026 Prathamesh · <a href="#oow-content">{translate(lang, "footer.top")} ↑</a></p>
         </footer>
       </main>
     </div>

@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { play } from "cuelume";
-import { SoundToggle } from "./SoundToggle";
-import { ThemeToggle } from "./ThemeToggle";
+import { Preferences } from "./Preferences";
+import { ShortcutNotice } from "./CmdlineToast";
+import { translate, useLang } from "../lib/i18n";
 
 type SiteHeaderProps = {
   wordmarkHref: string;
@@ -14,9 +15,9 @@ type SiteHeaderProps = {
 
 function MenuIcon() {
   return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path
-        d="M3 5h14M3 10h14M3 15h14"
+        d="M4 7h16M4 12h16M4 17h16"
         stroke="currentColor"
         strokeWidth="1.8"
         strokeLinecap="round"
@@ -28,9 +29,9 @@ function MenuIcon() {
 
 function CloseIcon() {
   return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path
-        d="M5 5l10 10M15 5L5 15"
+        d="M6 6l12 12M18 6L6 18"
         stroke="currentColor"
         strokeWidth="1.8"
         strokeLinecap="round"
@@ -40,7 +41,7 @@ function CloseIcon() {
   );
 }
 
-// Shared header: display name + theme toggle always visible; below 600px the
+// Shared header: display name + Preferences button always visible; below 600px the
 // nav links collapse behind a menu icon. Used by home and case-study pages.
 
 // Quiet top-edge scroll progress: a 2px hairline in the accent color. Driven
@@ -82,6 +83,7 @@ export function ScrollProgress() {
 // runway than a desktop monitor). Hidden again at the top, and untabbable
 // while hidden so the keyboard never meets an invisible control.
 export function GoToTop() {
+  const lang = useLang();
   const ref = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -114,7 +116,7 @@ export function GoToTop() {
       ref={ref}
       className="to-top"
       type="button"
-      aria-label="Back to top"
+      aria-label={translate(lang, "aria.top")}
       data-cuelume-tap
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
     >
@@ -129,6 +131,7 @@ export function SiteHeader({
   navLabel,
   children,
 }: SiteHeaderProps) {
+  const lang = useLang();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
@@ -157,6 +160,9 @@ export function SiteHeader({
 
   return (
     <header className="site-header">
+      {/* Portalled to <body>; mounted here because every route renders this
+          header, so shortcut notices work site-wide. */}
+      <ShortcutNotice />
       <a className="wordmark" href={wordmarkHref} aria-label={wordmarkLabel}>
         {wordmarkText}
       </a>
@@ -172,8 +178,7 @@ export function SiteHeader({
             {children}
           </nav>
         )}
-        <SoundToggle />
-        <ThemeToggle />
+        <Preferences />
         {children && (
           <div className="nav-menu">
             <button
@@ -182,7 +187,7 @@ export function SiteHeader({
               ref={buttonRef}
               aria-expanded={open}
               aria-controls={menuId}
-              aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+              aria-label={translate(lang, open ? "nav.menuClose" : "nav.menuOpen")}
               onClick={() => setOpen((value) => !value)}
               data-cuelume-tap
             >

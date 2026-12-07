@@ -18,7 +18,7 @@ export type TokenGroup = {
 export const tokenGroups: TokenGroup[] = [
   {
     title: "Surfaces",
-    note: "Four steps of depth. The site never uses a shadow to imply elevation; the surface step does the work.",
+    note: "Four steps of depth. Surfaces separate by step and hairline.",
     tokens: [
       { name: "--bg", role: "Page floor", kind: "surface" },
       { name: "--panel", role: "Cards, sheets, menus", kind: "surface" },
@@ -42,15 +42,15 @@ export const tokenGroups: TokenGroup[] = [
     tokens: [
       { name: "--primary", role: "Brand, emphasis, actions", kind: "accent" },
       { name: "--primary-deep", role: "Pressed / hover brand", kind: "accent" },
-      { name: "--accent-primary-muted", role: "Brand wash (14%)", kind: "accent" },
+      { name: "--accent-primary-muted", role: "Brand wash (16%)", kind: "accent" },
       { name: "--accent-secondary-muted", role: "Info wash (16%)", kind: "accent" },
     ],
   },
   {
     title: "Shape & layout",
-    note: "One radius, one typeface, one text measure. Constraints are the system.",
+    note: "One radius token (pill and circle forms aside), one typeface, one text measure.",
     tokens: [
-      { name: "--radius", role: "Every rounded corner", kind: "surface" },
+      { name: "--radius", role: "Default corner", kind: "surface" },
       { name: "--font", role: "Single typeface (Allo)", kind: "text" },
       { name: "--content-max", role: "Text measure", kind: "surface" },
       { name: "--gutter", role: "Responsive page gutter", kind: "surface" },
@@ -91,10 +91,10 @@ export type TypeStep = {
 export const typeRamp: TypeStep[] = [
   {
     label: "Display",
-    usage: "Hiring sheet name, page statements",
-    size: "clamp(2rem, 5vw, 2.75rem)",
+    usage: "Home page name",
+    size: "1.4rem",
     weight: 700,
-    lineHeight: 1.1,
+    lineHeight: 1.15,
     tracking: "-0.03em",
     sample: "Prathamesh Jadhav",
   },
@@ -177,7 +177,7 @@ export const motionConventions = [
     name: "Standard out",
     value: "cubic-bezier(0.22, 0.8, 0.3, 1)",
     token: "--ease-out",
-    use: "Hover lifts, gallery transitions",
+    use: "Panel exit, small returns",
   },
   { name: "Fast", value: "150ms", token: "--dur-fast", use: "Hover, color, border" },
   { name: "Base", value: "220ms", token: "--dur-base", use: "Sheets, dialogs" },
@@ -186,10 +186,12 @@ export const motionConventions = [
 
 export const keyboardMap = [
   { keys: ["t"], action: "Toggle theme" },
+  { keys: ["p"], action: "Toggle Preferences panel" },
   { keys: ["w"], action: "Jump to work" },
   { keys: ["a"], action: "Jump to archive" },
   { keys: ["e"], action: "Jump to experience" },
   { keys: ["c"], action: "Jump to contact" },
+  { keys: ["o"], action: "Jump to Outside of Work" },
   { keys: ["←", "→"], action: "Move in the game; browse lightbox images" },
   { keys: ["↑", "Space"], action: "Jump (game)" },
   { keys: ["↓"], action: "Drop to the platform below (game)" },
@@ -197,15 +199,13 @@ export const keyboardMap = [
 ];
 
 export const openProblems = [
-  "Motion tokens are new; older rules still hard-code the same values and migrate opportunistically.",
-  "Hash routing means social crawlers cannot see per-case previews. Path routing is the next architectural step.",
-  "The platformer has no automated regression harness — collisions are currently verified by hand.",
-  "No axe or Playwright check runs in CI yet. This page audits contrast at runtime; the rest is still manual.",
+  "Some older animations still write the easing numbers out in full instead of using the shared tokens. Same values — just tidying still to do.",
+  "Links shared on social media can't show a preview for each project, because the addresses start with #. Real paths would fix that.",
+  "Automated accessibility tests aren't part of the build yet. The colour checks on this page are real; the rest I check by hand.",
 ];
 
 export const craftNotes = [
-  "Static output: Vite builds plain HTML, CSS, and one JS bundle — no framework runtime on the server.",
-  "Typeface: Allo, self-hosted through the allo-font package. No external font request at runtime.",
-  "Analytics: Vercel Web Analytics — aggregate pageviews, no cookies, no cross-site profiles.",
-  "The backdrop is a Devanagari pra water field: a two-buffer ripple driving an 8x8 Bayer dither, drawn in one theme ink.",
+  "The whole site uses one font: Allo.",
+  "Visitor counts only. No cookies, nothing follows you around.",
+  "The प्र waves behind the text are a real little water simulation, drawn in one colour.",
 ];

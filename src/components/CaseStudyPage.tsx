@@ -3,6 +3,7 @@ import type { CaseStudy } from "../data/caseStudies";
 import { CASE_ORDER, allCaseStudies } from "../data/caseStudies";
 import { ImageLightbox, useImageLightbox } from "./ImageLightbox";
 import { GoToTop, ScrollProgress, SiteHeader } from "./SiteHeader";
+import { localizedStatus, translate, useLang } from "../lib/i18n";
 
 function getRelated(slug: string): { prev?: CaseStudy; next?: CaseStudy } {
   const i = CASE_ORDER.indexOf(slug);
@@ -20,6 +21,7 @@ function isLandscapeGallery(gallery: CaseStudy["galleries"][number]): boolean {
 }
 
 function CaseStudyGallery({ gallery }: { gallery: CaseStudy["galleries"][number] }) {
+  const lang = useLang();
   const entries = gallery.screens.map((s) => ({
     src: s.src,
     alt: s.alt,
@@ -38,7 +40,7 @@ function CaseStudyGallery({ gallery }: { gallery: CaseStudy["galleries"][number]
         className={`cs-screens${isLandscapeGallery(gallery) ? " cs-screens--landscape" : " cs-screens--portrait"}`}
         role="list"
         tabIndex={0}
-        aria-label={`${gallery.title}: scrollable image gallery, ${gallery.screens.length} images`}
+        aria-label={translate(lang, "case.galleryAria", { title: gallery.title, n: gallery.screens.length })}
       >
         {gallery.screens.map((s, i) => (
           <figure className="cs-screen" role="listitem" key={s.src}>
@@ -47,7 +49,7 @@ function CaseStudyGallery({ gallery }: { gallery: CaseStudy["galleries"][number]
               id={`cs-${gallery.id}-${i}`}
               className="cs-screen__btn"
               aria-haspopup="dialog"
-              aria-label={`Open larger view: ${s.alt}`}
+              aria-label={translate(lang, "gallery.openAria", { title: s.alt })}
               data-cuelume-navigate
               onClick={() => lightbox.open(i)}
             >
@@ -73,10 +75,11 @@ function CaseStudyGallery({ gallery }: { gallery: CaseStudy["galleries"][number]
 }
 
 export function CaseStudyPage({ data }: { data: CaseStudy }) {
+  const lang = useLang();
   const { prev, next } = getRelated(data.slug);
   const hasFacts = data.role || data.scope.length > 0 || data.platform;
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const galleriesHeading = data.kind === "exploration" ? "Gallery" : "Workflow galleries";
+  const galleriesHeading = data.kind === "exploration" ? translate(lang, "case.gallery") : translate(lang, "case.galleries");
 
   // Hash-router navigation renders a new page without a document load, so
   // update the title and move focus to the heading on every project change.
@@ -90,44 +93,41 @@ export function CaseStudyPage({ data }: { data: CaseStudy }) {
     <div className="site-shell cs-page">
       <ScrollProgress />
       <GoToTop />
-      <a className="skip-link" href="#cs-overview">Skip to overview</a>
 
       <SiteHeader
         wordmarkHref="#/"
-        wordmarkLabel="Back to Prathamesh home"
+        wordmarkLabel={translate(lang, "aria.homeBack")}
         wordmarkText={<>← prathamesh</>}
-        navLabel="Secondary navigation"
+        navLabel={translate(lang, "nav.secondary")}
       >
         {data.marketplaceUrl && (
-          <a href={data.marketplaceUrl} target="_blank" rel="noreferrer" aria-label={`View ${data.title} on the Omarchy marketplace (opens in new tab)`}>marketplace ↗</a>
+          <a href={data.marketplaceUrl} target="_blank" rel="noreferrer" aria-label={`${translate(lang, "case.marketplaceAria", { title: data.title })} ${translate(lang, "card.openTab")}`}>marketplace ↗</a>
         )}
       </SiteHeader>
 
       <main id="main-content" className="cs">
         <header className="cs-header section-frame">
-          <p className="cs-kicker">{data.kind === "exploration" ? "Design exploration" : "Case study"}</p>
+          <p className="cs-kicker">{data.kind === "exploration" ? translate(lang, "case.kickerExploration") : translate(lang, "case.kicker")}</p>
           <h1 ref={headingRef} tabIndex={-1}>{data.title}</h1>
           <p className="cs-meta">{data.company} · {data.year}</p>
           {data.status && (
-            <p className="cs-status"><span className="status-chip">{data.status}</span></p>
+            <p className="cs-status"><span className="status-chip">{localizedStatus(lang, data.status)}</span></p>
           )}
           <p className="cs-summary">{data.summary}</p>
           {data.company === "Secoraa" && (
-            <p className="cs-status-note">
-              Designed during my time at Secoraa. The design was delivered to the client; the platform was never built.
-            </p>
+            <p className="cs-status-note">{translate(lang, "case.secoraaNote")}</p>
           )}
           {hasFacts && (
             <dl className="cs-facts">
-              {data.role && <div><dt>Role</dt><dd>{data.role}</dd></div>}
-              {data.scope.length > 0 && <div><dt>Scope</dt><dd>{data.scope.join(" · ")}</dd></div>}
-              {data.platform && <div><dt>Platform</dt><dd>{data.platform}</dd></div>}
+              {data.role && <div><dt>{translate(lang, "exp.role")}</dt><dd>{data.role}</dd></div>}
+              {data.scope.length > 0 && <div><dt>{translate(lang, "exp.scope")}</dt><dd>{data.scope.join(" · ")}</dd></div>}
+              {data.platform && <div><dt>{translate(lang, "case.platform")}</dt><dd>{data.platform}</dd></div>}
             </dl>
           )}
         </header>
 
         <section className="cs-section section-frame" id="cs-overview" tabIndex={-1}>
-          <h2>Overview</h2>
+          <h2>{translate(lang, "case.overview")}</h2>
           {data.overview.map((p, i) => <p key={i}>{p}</p>)}
         </section>
 
@@ -163,21 +163,21 @@ export function CaseStudyPage({ data }: { data: CaseStudy }) {
 
         {data.reflection.length > 0 && (
           <section className="cs-section section-frame" aria-labelledby="cs-reflection-heading">
-            <h2 id="cs-reflection-heading">Reflection</h2>
+            <h2 id="cs-reflection-heading">{translate(lang, "case.reflection")}</h2>
             {data.reflection.map((p, i) => <p key={i}>{p}</p>)}
           </section>
         )}
 
-        <nav className="cs-related section-frame" aria-label="More projects">
+        <nav className="cs-related section-frame" aria-label={translate(lang, "case.moreProjects")}>
           {prev ? (
-            <a href={`#/work/${prev.slug}`} aria-label={`Previous project: ${prev.title}`}>
-              <span className="cs-related__dir" aria-hidden="true">Previous</span>
+            <a href={`#/work/${prev.slug}`} aria-label={translate(lang, "case.prevAria", { title: prev.title })}>
+              <span className="cs-related__dir" aria-hidden="true">{translate(lang, "case.prev")}</span>
               <span className="cs-related__title" aria-hidden="true">{prev.title}</span>
             </a>
           ) : <span />}
           {next ? (
-            <a href={`#/work/${next.slug}`} aria-label={`Next project: ${next.title}`}>
-              <span className="cs-related__dir" aria-hidden="true">Next</span>
+            <a href={`#/work/${next.slug}`} aria-label={translate(lang, "case.nextAria", { title: next.title })}>
+              <span className="cs-related__dir" aria-hidden="true">{translate(lang, "case.next")}</span>
               <span className="cs-related__title" aria-hidden="true">{next.title}</span>
             </a>
           ) : <span />}
@@ -185,11 +185,11 @@ export function CaseStudyPage({ data }: { data: CaseStudy }) {
 
         <footer className="site-footer section-frame">
           <p>
-            <a href="#/">← back to work</a>
+            <a href="#/">← {translate(lang, "case.back")}</a>
             {data.marketplaceUrl && (
               <>
                 {" · "}
-                <a href={data.marketplaceUrl} target="_blank" rel="noreferrer" aria-label={`View ${data.title} on the Omarchy marketplace (opens in new tab)`}>marketplace ↗</a>
+                <a href={data.marketplaceUrl} target="_blank" rel="noreferrer" aria-label={`${translate(lang, "case.marketplaceAria", { title: data.title })} ${translate(lang, "card.openTab")}`}>marketplace ↗</a>
               </>
             )}
           </p>

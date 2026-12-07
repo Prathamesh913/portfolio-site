@@ -1,25 +1,29 @@
 import type { RecentItem } from "../lib/trakt";
 import { recentTitle, useRecentWatched } from "../lib/traktStore";
 import { Skeleton } from "skullet/react";
+import { localeTag, translate, useLang, type Lang } from "../lib/i18n";
 
-function relativeTime(iso: string): string {
+function relativeTime(iso: string, lang: Lang): string {
   const then = Date.parse(iso);
   if (Number.isNaN(then)) return "";
   const diffMs = Date.now() - then;
-  if (diffMs < 0) return "just now";
+  if (diffMs < 0) return translate(lang, "recent.justNow");
   const minutes = Math.round(diffMs / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return translate(lang, "recent.justNow");
+  if (minutes < 60) return translate(lang, "recent.minAgo", { n: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  if (hours < 24)
+    return translate(lang, hours === 1 ? "recent.hourAgo" : "recent.hoursAgo", { n: hours });
   const days = Math.round(hours / 24);
-  if (days === 1) return "Yesterday";
-  if (days < 7) return `${days} days ago`;
+  if (days === 1) return translate(lang, "recent.yesterday");
+  if (days < 7) return translate(lang, "recent.daysAgo", { n: days });
   const weeks = Math.round(days / 7);
-  if (weeks < 5) return `${weeks} week${weeks === 1 ? "" : "s"} ago`;
+  if (weeks < 5)
+    return translate(lang, weeks === 1 ? "recent.weekAgo" : "recent.weeksAgo", { n: weeks });
   const months = Math.round(days / 30);
-  if (months < 12) return `${months} month${months === 1 ? "" : "s"} ago`;
-  return new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" }).format(
+  if (months < 12)
+    return translate(lang, months === 1 ? "recent.monthAgo" : "recent.monthsAgo", { n: months });
+  return new Intl.DateTimeFormat(localeTag(lang), { month: "short", year: "numeric" }).format(
     new Date(then)
   );
 }
@@ -34,6 +38,7 @@ function episodeMeta(item: Extract<RecentItem, { type: "episode" }>): string {
 }
 
 function Card({ item }: { item: RecentItem }) {
+  const lang = useLang();
   const title = recentTitle(item);
   const meta = item.type === "episode" ? episodeMeta(item) : item.year ? String(item.year) : "";
   const alt = item.type === "movie" ? `Poster for ${item.title}` : `Poster for ${item.showTitle}`;
@@ -52,7 +57,7 @@ function Card({ item }: { item: RecentItem }) {
       <span className="recently-card__body">
         <span className="recently-card__title">{title}</span>
         {meta && <span className="recently-card__meta">{meta}</span>}
-        <span className="recently-card__time">{relativeTime(item.watchedAt)}</span>
+        <span className="recently-card__time">{relativeTime(item.watchedAt, lang)}</span>
       </span>
     </>
   );
@@ -66,7 +71,7 @@ function Card({ item }: { item: RecentItem }) {
           target="_blank"
           rel="noreferrer"
           data-cuelume-tap
-          aria-label={`${title}${meta ? `, ${meta}` : ""} on Trakt (opens in a new tab)`}
+          aria-label={`${title}${meta ? `, ${meta}` : ""} ${translate(lang, "recent.onTrakt")} ${translate(lang, "card.openTab")}`}
         >
           {body}
         </a>
@@ -80,13 +85,14 @@ function Card({ item }: { item: RecentItem }) {
 }
 
 function SampleStrip() {
+  const lang = useLang();
   return (
     <div className="recently-strip">
       {Array.from({ length: 6 }).map((_, i) => (
         <div className="recently-card" key={i}>
           <span className="recently-card__media" aria-hidden="true" />
           <span className="recently-card__body" aria-hidden="true">
-            <span className="recently-card__title">Loading title</span>
+            <span className="recently-card__title">{translate(lang, "recent.loadingTitle")}</span>
           </span>
         </div>
       ))}
@@ -95,15 +101,16 @@ function SampleStrip() {
 }
 
 export function RecentlyWatched() {
+  const lang = useLang();
   const { snapshot, loading } = useRecentWatched();
 
   if (loading) {
     return (
       <section className="oow-block oow-block--watching" aria-labelledby="oow-watching">
         <div className="oow-block__head">
-          <h3 id="oow-watching">Watching</h3>
+          <h3 id="oow-watching">{translate(lang, "recent.heading")}</h3>
         </div>
-        <Skeleton id="recently-watched" label="Loading recently watched" loading>
+        <Skeleton id="recently-watched" label={translate(lang, "recent.heading")} loading>
           <SampleStrip />
         </Skeleton>
       </section>
@@ -114,17 +121,16 @@ export function RecentlyWatched() {
   return (
     <section className="oow-block oow-block--watching" aria-labelledby="oow-watching">
       <div className="oow-block__head">
-        <h3 id="oow-watching">Watching</h3>
+        <h3 id="oow-watching">{translate(lang, "recent.heading")}</h3>
         <p className="oow-block__meta">
-          {snapshot.source === "cached" ? "Cached · " : ""}
-          {snapshot.items.length} recent items
+          {translate(lang, "recent.count", { n: snapshot.items.length })}
         </p>
       </div>
       <div
         className="recently-strip"
         role="list"
         tabIndex={0}
-        aria-label={`Recently watched: scrollable list, ${snapshot.items.length} items`}
+        aria-label={translate(lang, "recent.stripAria", { n: snapshot.items.length })}
       >
         {snapshot.items.map((item) => (
           <Card item={item} key={`${item.type}-${item.watchedAt}-${recentTitle(item)}`} />
@@ -133,7 +139,7 @@ export function RecentlyWatched() {
       {snapshot.profileUrl && (
         <p className="recently-profile">
           <a href={snapshot.profileUrl} target="_blank" rel="noreferrer" data-cuelume-tap>
-            View my Trakt ↗<span className="sr-only"> (opens in a new tab)</span>
+            {translate(lang, "recent.viewTrakt")} ↗<span className="sr-only"> {translate(lang, "card.openTab")}</span>
           </a>
         </p>
       )}
