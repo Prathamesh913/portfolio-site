@@ -27,7 +27,7 @@ export function BuildProjectPage({ project }: { project: BuildProject }) {
       <GoToTop />
 
       <SiteHeader
-        wordmarkHref="#/"
+        wordmarkHref="/"
         wordmarkLabel={translate(lang, "aria.homeBack")}
         wordmarkText={<>← prathamesh</>}
         navLabel={translate(lang, "nav.secondary")}
@@ -113,7 +113,7 @@ export function BuildProjectPage({ project }: { project: BuildProject }) {
 
         <footer className="site-footer section-frame">
           <p>
-            <a href="#/">← {translate(lang, "case.back")}</a>
+            <a href="/">← {translate(lang, "case.back")}</a>
             {primaryHref && (
               <>
                 {" · "}

@@ -47,20 +47,24 @@ const buildProjectsBySlug: Record<string, (typeof buildProjects)[number]> = Obje
   buildProjects.map((p) => [p.slug, p])
 );
 
+// Routes resolve from the pathname first (real, crawlable URLs served by
+// prerendered shells) and fall back to legacy hash routes (#/work/…), so old
+// shared links keep working.
 function getCaseSlug(): string | null {
-  const hash = window.location.hash;
-  const match = hash.match(/^#\/work\/([a-z0-9-]+)/);
-  return match ? match[1] : null;
+  const pathMatch = window.location.pathname.match(/^\/work\/([a-z0-9-]+)\/?$/);
+  if (pathMatch) return pathMatch[1];
+  const hashMatch = window.location.hash.match(/^#\/work\/([a-z0-9-]+)/);
+  return hashMatch ? hashMatch[1] : null;
 }
 
 function isOutsideRoute(): boolean {
-  const hash = window.location.hash;
-  return hash === "#/outside" || hash === "#/outside-of-work";
+  const { pathname, hash } = window.location;
+  return pathname === "/outside" || pathname === "/outside/" || hash === "#/outside" || hash === "#/outside-of-work";
 }
 
 function isSystemRoute(): boolean {
-  const hash = window.location.hash;
-  return hash === "#/system" || hash === "#/design-system";
+  const { pathname, hash } = window.location;
+  return pathname === "/system" || pathname === "/system/" || hash === "#/system" || hash === "#/design-system";
 }
 
 function isNonEmpty(value: string | undefined): value is string {
@@ -245,18 +249,23 @@ function App() {
   };
 
   useEffect(() => {
-    const onHashChange = () => {
-      const hash = window.location.hash;
-      // In-page anchors (e.g. "#cs-overview" from the skip link) are not
-      // routes — ignore them so they don't unload the current page.
-      if (hash && !hash.startsWith("#/") && hash !== "#") return;
-      setCaseSlug(getCaseSlug());
-      setOutsideRoute(isOutsideRoute());
-      setSystemRoute(isSystemRoute());
-      window.scrollTo(0, 0);
+    const onRouteChange = () => {
+      const slug = getCaseSlug();
+      const outside = isOutsideRoute();
+      const system = isSystemRoute();
+      setCaseSlug(slug);
+      setOutsideRoute(outside);
+      setSystemRoute(system);
+      // Only subpages reset scroll; in-page anchors (#work, #cs-overview)
+      // keep the reader where they are.
+      if (slug || outside || system) window.scrollTo(0, 0);
     };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    window.addEventListener("hashchange", onRouteChange);
+    window.addEventListener("popstate", onRouteChange);
+    return () => {
+      window.removeEventListener("hashchange", onRouteChange);
+      window.removeEventListener("popstate", onRouteChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -347,7 +356,7 @@ function App() {
           <a href="#archive" className={activeSection === "archive" ? "is-active" : ""} data-shortcut="a" aria-keyshortcuts="a">{translate(lang, "nav.archive")}</a>
           <a href="#experience" className={activeSection === "experience" ? "is-active" : ""} data-shortcut="e" aria-keyshortcuts="e">{translate(lang, "nav.experience")}</a>
           <span className="site-nav__sep" aria-hidden="true" />
-          <a href="#/outside" data-shortcut="o" aria-keyshortcuts="o">{translate(lang, "nav.outside")}</a>
+          <a href="/outside" data-shortcut="o" aria-keyshortcuts="o">{translate(lang, "nav.outside")}</a>
           <a href="#contact" className={activeSection === "contact" ? "is-active" : ""} data-shortcut="c" aria-keyshortcuts="c">{translate(lang, "nav.contact")}</a>
         </SiteHeader>
 
@@ -372,7 +381,7 @@ function App() {
                 const context = isExploration ? translate(lang, "card.independent") : cs.company;
                 const kindLabel = isExploration ? translate(lang, "card.exploration") : translate(lang, "card.caseStudy");
                 const actionLabel = isExploration ? translate(lang, "card.viewExploration") : translate(lang, "card.readCaseStudy");
-                const href = `#/work/${cs.slug}`;
+                const href = `/work/${cs.slug}`;
                 return (
                   <article className="coll-card coll-card--project" role="listitem" key={cs.slug} id={cs.slug}>
                     {preview && (
@@ -425,7 +434,7 @@ function App() {
                         <img className="coll-cover coll-project-cover" src={project.cover.src} alt="" loading="lazy" decoding="async" />
                       </span>
                     )}
-                    <h3 className="coll-title"><a className="work-title-link" href={`#/work/${project.slug}`}>{project.title}</a></h3>
+                    <h3 className="coll-title"><a className="work-title-link" href={`/work/${project.slug}`}>{project.title}</a></h3>
                     <p className="coll-meta">
                       {translate(lang, "card.independent")}{isNonEmpty(project.year) ? ` · ${project.year}` : ""} · {localizedStatus(lang, project.statusLabel)}
                     </p>
@@ -527,7 +536,7 @@ function App() {
             </p>
             <p className="footer-meta">
               © 2026 Prathamesh · <a href="#top">{translate(lang, "footer.top")} ↑</a> ·{" "}
-              <a href="#/system">{translate(lang, "footer.system")}</a> ·{" "}
+              <a href="/system">{translate(lang, "footer.system")}</a> ·{" "}
               <button
                 type="button"
                 className="footer-play"

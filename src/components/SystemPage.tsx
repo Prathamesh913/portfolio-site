@@ -252,7 +252,7 @@ export function SystemPage() {
     <div className="site-shell sys-page">
 
       <SiteHeader
-        wordmarkHref="#/"
+        wordmarkHref="/"
         wordmarkLabel={translate(lang, "aria.portfolioBack")}
         wordmarkText={<>← prathamesh</>}
         navLabel={translate(lang, "nav.secondary")}
@@ -656,7 +656,7 @@ export function SystemPage() {
 
         <footer className="sys-foot">
           <p>{translate(lang, "sys.footLine")}</p>
-          <a href="#/">← {translate(lang, "sys.back")}</a>
+          <a href="/">← {translate(lang, "sys.back")}</a>
         </footer>
       </main>
     </div>

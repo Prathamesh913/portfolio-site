@@ -95,7 +95,7 @@ export function CaseStudyPage({ data }: { data: CaseStudy }) {
       <GoToTop />
 
       <SiteHeader
-        wordmarkHref="#/"
+        wordmarkHref="/"
         wordmarkLabel={translate(lang, "aria.homeBack")}
         wordmarkText={<>← prathamesh</>}
         navLabel={translate(lang, "nav.secondary")}
@@ -170,13 +170,13 @@ export function CaseStudyPage({ data }: { data: CaseStudy }) {
 
         <nav className="cs-related section-frame" aria-label={translate(lang, "case.moreProjects")}>
           {prev ? (
-            <a href={`#/work/${prev.slug}`} aria-label={translate(lang, "case.prevAria", { title: prev.title })}>
+            <a href={`/work/${prev.slug}`} aria-label={translate(lang, "case.prevAria", { title: prev.title })}>
               <span className="cs-related__dir" aria-hidden="true">{translate(lang, "case.prev")}</span>
               <span className="cs-related__title" aria-hidden="true">{prev.title}</span>
             </a>
           ) : <span />}
           {next ? (
-            <a href={`#/work/${next.slug}`} aria-label={translate(lang, "case.nextAria", { title: next.title })}>
+            <a href={`/work/${next.slug}`} aria-label={translate(lang, "case.nextAria", { title: next.title })}>
               <span className="cs-related__dir" aria-hidden="true">{translate(lang, "case.next")}</span>
               <span className="cs-related__title" aria-hidden="true">{next.title}</span>
             </a>
@@ -185,7 +185,7 @@ export function CaseStudyPage({ data }: { data: CaseStudy }) {
 
         <footer className="site-footer section-frame">
           <p>
-            <a href="#/">← {translate(lang, "case.back")}</a>
+            <a href="/">← {translate(lang, "case.back")}</a>
             {data.marketplaceUrl && (
               <>
                 {" · "}

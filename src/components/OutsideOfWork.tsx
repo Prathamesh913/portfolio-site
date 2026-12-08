@@ -118,7 +118,7 @@ export function OutsideOfWorkPage() {
       <GoToTop />
 
       <SiteHeader
-        wordmarkHref="#/"
+        wordmarkHref="/"
         wordmarkLabel={translate(lang, "aria.homeBack")}
         wordmarkText={<>← prathamesh</>}
         navLabel={translate(lang, "nav.secondary")}
@@ -150,7 +150,7 @@ export function OutsideOfWorkPage() {
 
         <footer className="site-footer section-frame">
           <p>
-            <a href="#/">← {translate(lang, "oow.back")}</a>
+            <a href="/">← {translate(lang, "oow.back")}</a>
           </p>
           <p className="footer-meta">© 2026 Prathamesh · <a href="#oow-content">{translate(lang, "footer.top")} ↑</a></p>
         </footer>

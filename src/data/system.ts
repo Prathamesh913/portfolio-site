@@ -200,7 +200,7 @@ export const keyboardMap = [
 
 export const openProblems = [
   "Some older animations still write the easing numbers out in full instead of using the shared tokens. Same values — just tidying still to do.",
-  "Links shared on social media can't show a preview for each project, because the addresses start with #. Real paths would fix that.",
+  "In-app links still use hash routes for instant navigation; crawlers and shares get static path pages (/work/…) with per-project previews.",
   "Automated accessibility tests aren't part of the build yet. The colour checks on this page are real; the rest I check by hand.",
 ];
 
