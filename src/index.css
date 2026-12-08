@@ -1297,9 +1297,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   background: var(--element);
   color: var(--ink-soft);
   transition:
-    background-color 160ms ease-out,
-    border-color 160ms ease-out,
-    color 160ms ease-out,
+    background-color 300ms var(--ease-house),
+    border-color 300ms var(--ease-house),
+    color 300ms var(--ease-house),
+    box-shadow 300ms var(--ease-house),
     transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .toolkit-cell__icon svg {
@@ -1326,6 +1327,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   .toolkit-cell:hover .toolkit-cell__icon {
     background: var(--toolkit-wash, var(--element));
     border-color: color-mix(in srgb, var(--toolkit-tint, var(--primary)) 45%, var(--border));
+    box-shadow: 0 0 18px var(--toolkit-glow, transparent);
     color: var(--toolkit-tint, var(--ink));
     transform: scale(1.05);
   }
