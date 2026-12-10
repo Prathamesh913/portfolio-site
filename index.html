@@ -54,7 +54,7 @@
         var textSize = localStorage.getItem("portfolio-text-size");
         if (textSize === "112" || textSize === "125") root.dataset.textSize = textSize;
         var backdropPref = localStorage.getItem("portfolio-backdrop");
-        if (backdropPref === "calm" || backdropPref === "off") root.dataset.backdrop = backdropPref;
+        root.dataset.backdrop = backdropPref === "calm" || backdropPref === "full" ? backdropPref : "off";
         if (localStorage.getItem("portfolio-contrast") === "high") root.dataset.contrast = "high";
         if (localStorage.getItem("portfolio-links") === "underline") root.dataset.links = "underline";
         if (localStorage.getItem("portfolio-focus") === "strong") root.dataset.focus = "strong";

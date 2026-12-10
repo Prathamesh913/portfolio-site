@@ -205,27 +205,44 @@ export function SystemPage() {
     }
   };
 
-  // Scrollspy for the sticky TOC: the active tab tracks the last section
-  // whose top has passed the probe line under the sticky bar.
+  // Scrollspy for the sticky TOC: IntersectionObserver band below the
+  // sticky bar (same pattern as the home nav spy in App.tsx), plus an
+  // rAF-throttled bottom check — the last section may never cross the band
+  // at max scroll on tall viewports.
   useEffect(() => {
-    const onScroll = () => {
-      let current = TOC[0].id;
-      for (const item of TOC) {
-        const el = document.getElementById(item.id);
-        if (el && el.getBoundingClientRect().top <= 140) current = item.id;
+    const elements = TOC
+      .map((item) => document.getElementById(item.id))
+      .filter((el): el is HTMLElement => el !== null);
+    if (elements.length === 0) return;
+    const spy = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActiveSection(entry.target.id);
+        }
+      },
+      { rootMargin: "-140px 0px -60% 0px", threshold: 0 }
+    );
+    elements.forEach((el) => spy.observe(el));
+
+    let raf = 0;
+    let scheduled = false;
+    const checkBottom = () => {
+      scheduled = false;
+      const doc = document.documentElement;
+      if (window.scrollY + window.innerHeight >= doc.scrollHeight - 2) {
+        setActiveSection(TOC[TOC.length - 1].id);
       }
-      // The last section may never cross the probe line at max scroll.
-      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
-        current = TOC[TOC.length - 1].id;
-      }
-      setActiveSection(current);
     };
-    onScroll();
+    const onScroll = () => {
+      if (scheduled) return;
+      scheduled = true;
+      raf = requestAnimationFrame(checkBottom);
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
     return () => {
+      spy.disconnect();
+      cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
     };
   }, []);
 
@@ -245,7 +262,7 @@ export function SystemPage() {
 
   const jump = (id: string) => {
     setActiveSection(id);
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById(id)?.scrollIntoView({ behavior: effectiveReducedMotion() ? "auto" : "smooth", block: "start" });
   };
 
   return (

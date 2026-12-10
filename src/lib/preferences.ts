@@ -78,12 +78,12 @@ export function applyTextSizePref(pref: TextSizePref): void {
 
 export function getBackdropPref(): BackdropPref {
   const value = readStorage(BACKDROP_KEY);
-  return value === "calm" || value === "off" ? value : "full";
+  return value === "calm" || value === "full" ? value : "off";
 }
 
 export function applyBackdropPref(pref: BackdropPref): void {
   document.documentElement.dataset.backdrop = pref;
-  writeStorage(BACKDROP_KEY, pref === "full" ? null : pref);
+  writeStorage(BACKDROP_KEY, pref === "off" ? null : pref);
   window.dispatchEvent(new CustomEvent("backdrop-pref-changed"));
 }
 
@@ -131,7 +131,7 @@ export function initPreferences(): void {
   const size = getTextSizePref();
   if (size !== 100) root.dataset.textSize = String(size);
   const backdrop = getBackdropPref();
-  if (backdrop !== "full") root.dataset.backdrop = backdrop;
+  root.dataset.backdrop = backdrop;
   if (getContrastPref()) root.dataset.contrast = "high";
   if (getLinksPref()) root.dataset.links = "underline";
   if (getFocusPref()) root.dataset.focus = "strong";

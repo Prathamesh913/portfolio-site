@@ -47,6 +47,7 @@ export function ReadingBook({
           <>
             <span className="book__pages" aria-hidden="true" />
             <img
+              key={coverSrc}
               className="book__cover"
               src={coverSrc}
               alt=""

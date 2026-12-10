@@ -10,8 +10,8 @@ export function InitialLoader({ onDone }: InitialLoaderProps) {
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
 
-  const [progress, setProgress] = useState(0);
   const [leaving, setLeaving] = useState(false);
+  const barFillRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -22,13 +22,14 @@ export function InitialLoader({ onDone }: InitialLoaderProps) {
     let doneTimer = 0;
 
     const tick = (now: number) => {
-      const p = Math.min(100, ((now - start) / duration) * 100);
-      setProgress(p);
-      if (p < 100) {
+      const p = reduce.current ? 1 : Math.min(1, (now - start) / duration);
+      const fill = barFillRef.current;
+      if (fill) fill.style.transform = `scaleX(${p})`;
+      if (p < 1) {
         raf = requestAnimationFrame(tick);
       } else {
         setLeaving(true);
-        doneTimer = window.setTimeout(() => onDoneRef.current(), 340);
+        doneTimer = window.setTimeout(() => onDoneRef.current(), reduce.current ? 120 : 340);
       }
     };
     raf = requestAnimationFrame(tick);
@@ -49,10 +50,7 @@ export function InitialLoader({ onDone }: InitialLoaderProps) {
     >
       <div className="initial-loader__frame">
         <div className="initial-loader__bar" aria-hidden="true">
-          <div
-            className="initial-loader__bar-fill"
-            style={{ width: `${progress}%` }}
-          />
+          <div className="initial-loader__bar-fill" ref={barFillRef} />
         </div>
         <span className="sr-only">{translate(lang, "loader.aria")}</span>
       </div>

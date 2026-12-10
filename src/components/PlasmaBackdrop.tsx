@@ -185,13 +185,16 @@ export function PlasmaBackdrop() {
       }
 
       const nextSprites: HTMLCanvasElement[] = [];
+      // Supersample at least 2x regardless of display DPR: at 1x displays the
+      // 1:1 raster aliases into mush; downscaling the 2x sprite reads smooth.
+      const ss = Math.max(dpr, 2);
       for (const weight of SPRITE_WEIGHTS) {
         const off = document.createElement("canvas");
-        off.width = Math.max(1, Math.round(cellW * dpr));
-        off.height = Math.max(1, Math.round(cellH * dpr));
+        off.width = Math.max(1, Math.round(cellW * ss));
+        off.height = Math.max(1, Math.round(cellH * ss));
         const g = off.getContext("2d");
         if (!g) continue;
-        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.setTransform(ss, 0, 0, ss, 0, 0);
         g.fillStyle = ink;
         g.font = `${weight} ${fontPx}px ${GLYPH_FONT}`;
         g.textAlign = "center";
@@ -202,8 +205,12 @@ export function PlasmaBackdrop() {
       sprites = nextSprites;
     };
 
+    let lastDisturbAt = 0;
+    let wavePeak = 0;
+
     /** Soft Gaussian splat prevents single-cell checkerboard ringing. */
     const disturb = (clientX: number, clientY: number, amount: number, radius = 2) => {
+      lastDisturbAt = performance.now();
       const gx = Math.floor((clientX - offsetX) / cellW);
       const gy = Math.floor((clientY - offsetY) / cellH);
       const sigma2 = radius * radius * 0.65;
@@ -225,6 +232,7 @@ export function PlasmaBackdrop() {
 
     /** Two-buffer ripple with soft perimeter reflection for echoing splashes. */
     const stepWave = () => {
+      wavePeak = 0;
       for (let y = 1; y < rows - 1; y++) {
         const row = y * cols;
         for (let x = 1; x < cols - 1; x++) {
@@ -233,6 +241,8 @@ export function PlasmaBackdrop() {
             ((current[i - 1] + current[i + 1] + current[i - cols] + current[i + cols]) / 2 -
               previous[i]) *
             DAMPING;
+          const a = Math.abs(previous[i]);
+          if (a > wavePeak) wavePeak = a;
         }
       }
       const swap = current;
@@ -360,6 +370,13 @@ export function PlasmaBackdrop() {
           disturb(Math.random() * width, Math.random() * height, 75, 2);
         }
         draw();
+        // Idle stop (calm mode): once ripples decay and nothing has disturbed
+        // the field recently, freeze on the last frame instead of burning
+        // rAF forever. Handlers that disturb also call start() to resume.
+        if (backdropMode === "calm" && wavePeak < 1.5 && now - lastDisturbAt > 2500) {
+          raf = 0;
+          return;
+        }
       }
       raf = requestAnimationFrame(tick);
     };

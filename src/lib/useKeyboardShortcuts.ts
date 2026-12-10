@@ -16,6 +16,7 @@ import { useEffect } from "react";
 import { emitBackdropRipple } from "../components/PlasmaBackdrop";
 import { translate, useLang } from "./i18n";
 import { applyThemePref } from "./theme";
+import { effectiveReducedMotion } from "./preferences";
 
 type SectionKey = "w" | "a" | "e" | "c";
 
@@ -53,13 +54,17 @@ export function useKeyboardShortcuts(): void {
       const key = event.key.toLowerCase();
       if (key === "t") {
         event.preventDefault();
+        const current = document.documentElement.dataset.theme === "light" ? "light" : "dark";
         const prefToggle = document.querySelector<HTMLElement>(".pref-toggle");
         if (prefToggle) {
           const rect = prefToggle.getBoundingClientRect();
-          emitBackdropRipple(rect.left + rect.width / 2, rect.top + rect.height / 2, 240, 5);
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          emitBackdropRipple(cx, cy, 240, 5);
+          applyThemePref(current === "light" ? "dark" : "light", { revealFrom: { x: cx, y: cy } });
+        } else {
+          applyThemePref(current === "light" ? "dark" : "light");
         }
-        const current = document.documentElement.dataset.theme === "light" ? "light" : "dark";
-        applyThemePref(current === "light" ? "dark" : "light");
         return;
       }
       if (key === "o") {
@@ -85,7 +90,7 @@ export function useKeyboardShortcuts(): void {
           return;
         }
         event.preventDefault();
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        target.scrollIntoView({ behavior: effectiveReducedMotion() ? "auto" : "smooth", block: "start" });
       }
     };
     window.addEventListener("keydown", onKeyDown);

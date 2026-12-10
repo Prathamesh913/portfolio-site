@@ -767,7 +767,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       setClearTimeMs(null);
       setSummaryOpen(false);
       setConfettiBurst(null);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: effectiveReducedMotion() ? "auto" : "smooth" });
       startPlaying();
     };
     window.addEventListener("portfolio:play-game", onLaunch);
@@ -850,10 +850,10 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         setDusts([{ id, x: livePerch.x - window.scrollX, y: livePerch.y - window.scrollY }]);
         emitBackdropRipple(livePerch.x - window.scrollX, livePerch.y - window.scrollY, 120, 3);
         window.setTimeout(() => setDusts([]), 300);
-        liveCard.classList.remove("is-jumper-hit");
-        void (liveCard as HTMLElement).offsetWidth;
-        liveCard.classList.add("is-jumper-hit");
-        window.setTimeout(() => liveCard.classList.remove("is-jumper-hit"), 180);
+        liveCard.animate(
+          [{ transform: "translateY(0px)" }, { transform: "translateY(2px)" }, { transform: "translateY(0px)" }],
+          { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
         window.setTimeout(() => setPose("stand"), LAND_SQUASH_MS);
       }
     };
@@ -969,11 +969,12 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       }, 300);
 
       if (card && card.isConnected) {
-        card.classList.remove("is-jumper-hit");
-        void (card as HTMLElement).offsetWidth;
-        card.classList.add("is-jumper-hit");
-        window.setTimeout(() => card.classList.remove("is-jumper-hit"), 180);
+        card.animate(
+          [{ transform: "translateY(0px)" }, { transform: "translateY(2px)" }, { transform: "translateY(0px)" }],
+          { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
       }
+      refreshDropReady();
     };
 
     const scheduleIdle = () => {
@@ -997,26 +998,29 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     };
 
     const syncEntitiesPositions = (dt: number, now: number) => {
+      // Batched: every layout read first (rects, sizes), every DOM write after.
+      type Placement = { node: HTMLElement; opacity: string; transform?: string; squished?: boolean };
+      const placements: Placement[] = [];
+
       for (const coin of coinsRef.current) {
         const node = coinNodesRef.current.get(coin.id);
         if (!node) continue;
         if (!coin.el.isConnected || collectedSetRef.current.has(coin.id)) {
-          node.style.opacity = "0";
+          placements.push({ node, opacity: "0" });
           continue;
         }
         const cr = getClippedRect(coin.el);
         if (!cr) {
-          node.style.opacity = "0";
+          placements.push({ node, opacity: "0" });
           continue;
         }
         const vx = cr.rawLeft + cr.rawWidth * coin.ratioX;
         const vy = getSurfaceTop(coin.el, cr) - window.scrollY - coin.offsetY;
         const insideClip = vx >= cr.left + 10 && vx <= cr.right - 10;
         if (!insideClip || vx < 10 || vx > window.innerWidth - 10 || vy < 48 || vy > window.innerHeight - 10) {
-          node.style.opacity = "0";
+          placements.push({ node, opacity: "0" });
         } else {
-          node.style.opacity = "1";
-          node.style.transform = `translate3d(${vx.toFixed(1)}px, ${vy.toFixed(1)}px, 0)`;
+          placements.push({ node, opacity: "1", transform: `translate3d(${vx.toFixed(1)}px, ${vy.toFixed(1)}px, 0)` });
         }
       }
 
@@ -1024,26 +1028,27 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         const node = bugNodesRef.current.get(bug.id);
         if (!node) continue;
         if (!bug.el.isConnected || squishedSetRef.current.has(bug.id)) {
-          node.style.opacity = "0";
+          placements.push({ node, opacity: "0" });
           continue;
         }
         const cr = getClippedRect(bug.el);
         if (!cr || cr.width < 44) {
-          node.style.opacity = "0";
+          placements.push({ node, opacity: "0" });
           continue;
         }
         const minOffset = cr.left - cr.rawLeft + 16;
         const maxOffset = cr.right - cr.rawLeft - 16;
 
+        let squished: boolean | undefined;
         if (bug.squishingUntil > 0) {
           if (now >= bug.squishingUntil) {
             squishedSetRef.current.add(bug.id);
-            node.style.opacity = "0";
+            placements.push({ node, opacity: "0" });
             continue;
           }
-          node.classList.add("is-squished");
+          squished = true;
         } else {
-          node.classList.remove("is-squished");
+          squished = false;
           if (dt > 0 && cr.bottom > 40 && cr.top < window.innerHeight) {
             bug.offsetX += bug.dir * BUG_SPEED * dt;
             if (bug.offsetX >= maxOffset) {
@@ -1059,10 +1064,9 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         const vx = cr.rawLeft + Math.min(Math.max(bug.offsetX, minOffset), maxOffset);
         const vy = getSurfaceTop(bug.el, cr) - window.scrollY;
         if (vx < 8 || vx > window.innerWidth - 8 || vy < 48 || vy > window.innerHeight - 8) {
-          node.style.opacity = "0";
+          placements.push({ node, opacity: "0", squished });
         } else {
-          node.style.opacity = "1";
-          node.style.transform = `translate3d(${vx.toFixed(1)}px, ${vy.toFixed(1)}px, 0) scaleX(${bug.dir})`;
+          placements.push({ node, opacity: "1", transform: `translate3d(${vx.toFixed(1)}px, ${vy.toFixed(1)}px, 0) scaleX(${bug.dir})`, squished });
         }
       }
 
@@ -1076,21 +1080,19 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         const vy = rect.top;
         const visibleY = vy >= 48 && vy <= window.innerHeight + 30;
         if (flagNode) {
-          if (!visibleY) {
-            flagNode.style.opacity = "0";
-          } else {
-            flagNode.style.opacity = "1";
-            flagNode.style.transform = `translate3d(${flagX.toFixed(1)}px, ${vy.toFixed(1)}px, 0)`;
-          }
+          if (!visibleY) placements.push({ node: flagNode, opacity: "0" });
+          else placements.push({ node: flagNode, opacity: "1", transform: `translate3d(${flagX.toFixed(1)}px, ${vy.toFixed(1)}px, 0)` });
         }
         if (castleNode) {
-          if (!visibleY) {
-            castleNode.style.opacity = "0";
-          } else {
-            castleNode.style.opacity = "1";
-            castleNode.style.transform = `translate3d(${rightAnchor.toFixed(1)}px, ${vy.toFixed(1)}px, 0)`;
-          }
+          if (!visibleY) placements.push({ node: castleNode, opacity: "0" });
+          else placements.push({ node: castleNode, opacity: "1", transform: `translate3d(${rightAnchor.toFixed(1)}px, ${vy.toFixed(1)}px, 0)` });
         }
+      }
+
+      for (const placement of placements) {
+        placement.node.style.opacity = placement.opacity;
+        if (placement.transform) placement.node.style.transform = placement.transform;
+        if (placement.squished !== undefined) placement.node.classList.toggle("is-squished", placement.squished);
       }
     };
 
@@ -1436,6 +1438,10 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
 
     let lastBugTime = performance.now();
     const bugLoop = (now: number) => {
+      if (document.hidden) {
+        bugRafRef.current = null;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - lastBugTime) / 1000));
       lastBugTime = now;
       syncEntitiesPositions(dt, now);
@@ -1452,6 +1458,18 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       bugRafRef.current = requestAnimationFrame(bugLoop);
     };
     bugRafRef.current = requestAnimationFrame(bugLoop);
+    const onBugVisibility = () => {
+      if (document.hidden) {
+        if (bugRafRef.current !== null) {
+          cancelAnimationFrame(bugRafRef.current);
+          bugRafRef.current = null;
+        }
+      } else if (bugRafRef.current === null) {
+        lastBugTime = performance.now();
+        bugRafRef.current = requestAnimationFrame(bugLoop);
+      }
+    };
+    document.addEventListener("visibilitychange", onBugVisibility);
 
     const startJumpTo = (next: Element, to: Point) => {
       manualRef.current.active = false;
@@ -1697,12 +1715,14 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           setVisible(true);
           applyTransform(perch.x, perch.y);
         }
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: effectiveReducedMotion() ? "auto" : "smooth" });
       }
     };
     resetGameRef.current = resetGame;
 
-    const onScroll = (e: Event) => {
+    let scrollSyncRaf = 0;
+    let scrollSyncTarget: EventTarget | null = null;
+    const runScrollSync = (scrollTarget: EventTarget | null) => {
       const now = performance.now();
       syncEntitiesPositions(0, now);
       if (manualRef.current.active) return;
@@ -1713,7 +1733,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       if (target && target.isConnected) {
         const cr = getClippedRect(target);
         if (cr) {
-          const isStrip = e.target instanceof Element && e.target.matches(".collections-strip, .gallery-strip, .skills-rail, .github-scroll");
+          const isStrip = scrollTarget instanceof Element && scrollTarget.matches(".collections-strip, .gallery-strip, .skills-rail, .github-scroll");
           let x = posRef.current.x;
           if (isStrip) {
             x = Math.min(
@@ -1820,6 +1840,14 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       syncEntitiesPositions(0, performance.now());
     });
 
+    const onScroll = (e: Event) => {
+      scrollSyncTarget = e.target;
+      if (scrollSyncRaf) return;
+      scrollSyncRaf = requestAnimationFrame(() => {
+        scrollSyncRaf = 0;
+        runScrollSync(scrollSyncTarget);
+      });
+    };
     window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("keydown", onKeyDown);
@@ -1836,13 +1864,17 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     const main = document.getElementById("main-content");
     if (main) observer.observe(main, { childList: true, subtree: true });
 
-    const dropInterval = window.setInterval(refreshDropReady, 450);
+    const dropInterval = window.setInterval(() => {
+      if (!document.hidden) refreshDropReady();
+    }, 450);
     refreshDropReady();
 
     return () => {
       cancelAnimationFrame(initId);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       if (bugRafRef.current !== null) cancelAnimationFrame(bugRafRef.current);
+      document.removeEventListener("visibilitychange", onBugVisibility);
+      if (scrollSyncRaf) cancelAnimationFrame(scrollSyncRaf);
       if (landTimerRef.current !== null) window.clearTimeout(landTimerRef.current);
       if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
       window.clearInterval(dropInterval);
@@ -2039,8 +2071,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
             </section>
           )}
 
-          {dropReady && !stageCleared && !gameOver && (
-            <p className="jumper-drop-hint" role="status">
+          {isPlaying && !stageCleared && !gameOver && (
+            <p className={`jumper-drop-hint${dropReady ? " is-ready" : ""}`} role="status" aria-hidden={!dropReady || undefined}>
               {translate(lang, "game.dropBefore")} <strong>{translate(lang, "game.dropStrong")}</strong> {translate(lang, "game.dropMid")} <kbd>↓</kbd>{translate(lang, "game.dropAfter")}
             </p>
           )}

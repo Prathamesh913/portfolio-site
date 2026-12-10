@@ -35,16 +35,21 @@ export function getThemePref(): ThemePref {
 
 /** Apply a preference: explicit themes store themselves; "system" stores the
  *  marker and applies the OS theme now. Live OS following while "system" is
- *  active is the caller's media listener. */
-export function applyThemePref(pref: ThemePref): void {
+ *  active is the caller's media listener. `revealFrom` (viewport coords)
+ *  opts into a circular clip-path reveal from that point. */
+export function applyThemePref(pref: ThemePref, opts?: { revealFrom?: { x: number; y: number } }): void {
   if (pref === "system") {
-    applyTheme(getSystemTheme(), "system");
+    applyTheme(getSystemTheme(), "system", opts);
     return;
   }
-  applyTheme(pref, pref);
+  applyTheme(pref, pref, opts);
 }
 
-export function applyTheme(theme: Theme, storedPref: ThemePref = theme): void {
+export function applyTheme(
+  theme: Theme,
+  storedPref: ThemePref = theme,
+  opts?: { revealFrom?: { x: number; y: number } }
+): void {
   const swap = () => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
@@ -61,10 +66,22 @@ export function applyTheme(theme: Theme, storedPref: ThemePref = theme): void {
   ).startViewTransition;
   const reduced = effectiveReducedMotion();
   if (!reduced && typeof vt === "function") {
+    const root = document.documentElement;
+    const reveal = opts?.revealFrom;
+    if (reveal) {
+      root.style.setProperty("--vt-x", `${reveal.x}px`);
+      root.style.setProperty("--vt-y", `${reveal.y}px`);
+      root.classList.add("vt-circular");
+    }
     const transition = vt.call(document, swap);
+    const cleanup = () => {
+      root.classList.remove("vt-circular");
+      root.style.removeProperty("--vt-x");
+      root.style.removeProperty("--vt-y");
+    };
     // A second toggle (or a resize) aborts the previous transition. That is
     // expected, not an error — consume the rejection so the console stays clean.
-    transition?.finished?.catch(() => undefined);
+    transition?.finished?.then(cleanup, cleanup);
     transition?.ready?.catch(() => undefined);
   } else {
     swap();

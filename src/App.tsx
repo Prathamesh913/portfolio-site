@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { bind } from "cuelume";
 import { blogPosts, blogSeries, buildProjects, galleryItems, socialLinks } from "./data";
 import type { BlogPost, GalleryItem } from "./data";
@@ -23,6 +23,7 @@ import { ScrollJumper } from "./components/ScrollJumper";
 import { useInViewOnce } from "./lib/useInViewOnce";
 import { SkeletonUntilView } from "./lib/skullet";
 import { useKeyboardShortcuts } from "./lib/useKeyboardShortcuts";
+import { effectiveReducedMotion } from "./lib/preferences";
 import { localizedStatus, translate, useLang, type Lang } from "./lib/i18n";
 import {
   galleryTypeLabel,
@@ -240,12 +241,38 @@ function App() {
   // Keyboard instruments: t theme, w/a/e/c sections.
   useKeyboardShortcuts();
 
+  const [displayedArchiveView, setDisplayedArchiveView] = useState<ArchiveView>(archiveView);
+  const [archiveLeaving, setArchiveLeaving] = useState(false);
+  const archiveTimerRef = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (archiveTimerRef.current !== null) window.clearTimeout(archiveTimerRef.current);
+  }, []);
+
   const toggleArchiveView = (view: ArchiveView) => {
     setArchiveView(view);
     const url = new URL(window.location.href);
     if (view === "gallery") url.searchParams.delete("view");
     else url.searchParams.set("view", "blogs");
     history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (view === displayedArchiveView) {
+      if (archiveTimerRef.current !== null) {
+        window.clearTimeout(archiveTimerRef.current);
+        archiveTimerRef.current = null;
+      }
+      setArchiveLeaving(false);
+      return;
+    }
+    if (effectiveReducedMotion()) {
+      setDisplayedArchiveView(view);
+      return;
+    }
+    if (archiveTimerRef.current !== null) window.clearTimeout(archiveTimerRef.current);
+    setArchiveLeaving(true);
+    archiveTimerRef.current = window.setTimeout(() => {
+      setDisplayedArchiveView(view);
+      setArchiveLeaving(false);
+      archiveTimerRef.current = null;
+    }, 140);
   };
 
   useEffect(() => {
@@ -341,7 +368,7 @@ function App() {
   return (
     <>
       {booted && <InitialLoader onDone={handleBootDone} />}
-      <div className="site-shell">
+      <div className="site-shell home-page">
         <ScrollProgress />
         <GoToTop />
         <ScrollJumper ready={!booted} />
@@ -469,12 +496,12 @@ function App() {
               </div>
             </div>
 
-            {archiveView === "gallery" ? (
-              <div className="archive-panel" key="gallery">
+            {displayedArchiveView === "gallery" ? (
+              <div className={`archive-panel${archiveLeaving ? " is-leaving" : ""}`} key="gallery">
                 <GallerySection />
               </div>
             ) : (
-              <div className="archive-panel" key="blogs">
+              <div className={`archive-panel${archiveLeaving ? " is-leaving" : ""}`} key="blogs">
                 {(() => {
                   const seriesPosts = localizedPosts.filter((p) => p.series === "enterprise-ux").sort((a, b) => (a.seriesOrder ?? 0) - (b.seriesOrder ?? 0));
                   const standalonePosts = localizedPosts.filter((p) => !p.series).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));

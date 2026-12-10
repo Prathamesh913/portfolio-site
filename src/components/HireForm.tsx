@@ -14,6 +14,7 @@ import { play } from "cuelume";
 import { CmdlineToast, type ToastMessage } from "./CmdlineToast";
 import { CONTACT_EMAIL } from "../data/profile";
 import { translate, useLang, type Lang } from "../lib/i18n";
+import { effectiveReducedMotion } from "../lib/preferences";
 
 const ENDPOINTS = ["/api/contact", "/.netlify/functions/contact"];
 const TIMEOUT_MS = 10_000;
@@ -39,12 +40,18 @@ export function HireForm() {
   // any failure the composer stays exactly as typed — a draft must never be
   // lost to a network error.
   const [receipt, setReceipt] = useState<{ subject: string } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const swapTimerRef = useRef<number | null>(null);
   const [toast, setToast] = useState<ToastMessage>(null);
   const receiptRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (receipt) receiptRef.current?.focus();
   }, [receipt]);
+
+  useEffect(() => () => {
+    if (swapTimerRef.current !== null) window.clearTimeout(swapTimerRef.current);
+  }, []);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -79,7 +86,16 @@ export function HireForm() {
           const subject = String(data.get("subject") ?? "").trim();
           form.reset();
           setState("sent");
-          setReceipt({ subject });
+          if (effectiveReducedMotion()) {
+            setReceipt({ subject });
+          } else {
+            setLeaving(true);
+            swapTimerRef.current = window.setTimeout(() => {
+              setReceipt({ subject });
+              setLeaving(false);
+              swapTimerRef.current = null;
+            }, 160);
+          }
           setToast({ text: translate(lang, "hire.toastSent"), tone: "info" });
           play("success");
           return;
@@ -127,7 +143,7 @@ export function HireForm() {
           </button>
         </div>
       ) : (
-        <>
+        <div className={`hire__swap${leaving ? " is-leaving" : ""}`}>
           <p className="hire__intro">{translate(lang, "hire.intro")}</p>
           <form className="hire__form" onSubmit={onSubmit}>
         <div className="hire__row">
@@ -181,7 +197,7 @@ export function HireForm() {
         </div>
         <input className="hire__trap" type="text" name="trap" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         </form>
-      </>
+        </div>
       )}
 
       <CmdlineToast message={toast} />

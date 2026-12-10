@@ -385,7 +385,7 @@ export function GithubActivity() {
             {tip && (
               <span
                 className={`github-tip${tip.below ? " is-below" : ""}${tip.align !== "center" ? ` is-${tip.align}` : ""}`}
-                style={{ left: tip.x, top: tip.y }}
+                style={{ "--tip-px": `${tip.x}px`, "--tip-py": `${tip.y}px` } as React.CSSProperties}
                 aria-hidden="true"
               >
                 <span className="github-tip__date">

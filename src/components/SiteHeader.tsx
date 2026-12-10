@@ -3,6 +3,7 @@ import { play } from "cuelume";
 import { Preferences } from "./Preferences";
 import { ShortcutNotice } from "./CmdlineToast";
 import { translate, useLang } from "../lib/i18n";
+import { effectiveReducedMotion } from "../lib/preferences";
 
 type SiteHeaderProps = {
   wordmarkHref: string;
@@ -118,7 +119,7 @@ export function GoToTop() {
       type="button"
       aria-label={translate(lang, "aria.top")}
       data-cuelume-tap
-      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      onClick={() => window.scrollTo({ top: 0, behavior: effectiveReducedMotion() ? "auto" : "smooth" })}
     >
       <span aria-hidden="true">↑</span>
     </button>
@@ -133,20 +134,44 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const lang = useLang();
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+
+  useEffect(() => () => {
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+  }, []);
+
+  const openPanel = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setMounted(true);
+    setOpen(true);
+  };
+  const closePanel = () => {
+    if (!open) return;
+    setOpen(false);
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => setMounted(false), 190);
+  };
+  const onPanelTransitionEnd = (event: React.TransitionEvent<HTMLElement>) => {
+    if (!open && event.propertyName === "opacity") setMounted(false);
+  };
 
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
       if (groupRef.current && !groupRef.current.contains(event.target as Node)) {
-        setOpen(false);
+        closePanel();
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setOpen(false);
+        closePanel();
         buttonRef.current?.focus();
       }
     };
@@ -188,19 +213,22 @@ export function SiteHeader({
               aria-expanded={open}
               aria-controls={menuId}
               aria-label={translate(lang, open ? "nav.menuClose" : "nav.menuOpen")}
-              onClick={() => setOpen((value) => !value)}
+              onClick={() => (open ? closePanel() : openPanel())}
               data-cuelume-tap
             >
               {open ? <CloseIcon /> : <MenuIcon />}
             </button>
-            {open && (
+            {mounted && (
               <nav
-                className="nav-menu-panel"
+                className={`nav-menu-panel${open ? "" : " is-closing"}`}
                 id={menuId}
                 aria-label={navLabel}
+                inert={!open}
+                aria-hidden={!open}
+                onTransitionEnd={onPanelTransitionEnd}
                 onClick={(e) => {
                   if ((e.target as Element | null)?.closest("a, button")) play("ready");
-                  setOpen(false);
+                  closePanel();
                 }}
               >
                 {children}

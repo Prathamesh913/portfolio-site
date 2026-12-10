@@ -131,7 +131,7 @@ export function CurrentlySection() {
         >
           {data.listening ? (
             <>
-              <div className="currently-object">
+              <div key={data.listening.track} className="currently-object currently-object--fade">
                 <RecordPlayer
                   art={data.listening.albumArt}
                   album={data.listening.album}
@@ -160,7 +160,7 @@ export function CurrentlySection() {
         >
           {reading ? (
             <>
-              <div className="currently-object currently-object--reading">
+              <div key={reading.title} className="currently-object currently-object--reading currently-object--fade">
                 <ReadingBook title={reading.title} author={reading.author} progress={reading.progressPercent} cover={reading.cover} />
               </div>
               <p className="currently-title">{reading.title}</p>

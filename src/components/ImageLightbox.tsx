@@ -41,6 +41,25 @@ export function ImageLightbox({
   const [shown, setShown] = useState(false);
   const closingRef = useRef(false);
   const closeTimer = useRef<number | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const swapTimer = useRef<number | null>(null);
+  const unblurTimer = useRef<number | null>(null);
+
+  // Pointer nav crossfades through a blur mask (like the exp memo stage);
+  // arrow keys stay instant — keyboard navigation must not lag.
+  const navigateAnimated = useCallback((next: number) => {
+    if (effectiveReducedMotion()) {
+      onNavigate(next);
+      return;
+    }
+    if (swapTimer.current !== null) window.clearTimeout(swapTimer.current);
+    if (unblurTimer.current !== null) window.clearTimeout(unblurTimer.current);
+    setSwitching(true);
+    swapTimer.current = window.setTimeout(() => {
+      onNavigate(next);
+      unblurTimer.current = window.setTimeout(() => setSwitching(false), 40);
+    }, 130);
+  }, [onNavigate]);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(true));
@@ -50,6 +69,8 @@ export function ImageLightbox({
   useEffect(
     () => () => {
       if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+      if (swapTimer.current !== null) window.clearTimeout(swapTimer.current);
+      if (unblurTimer.current !== null) window.clearTimeout(unblurTimer.current);
     },
     []
   );
@@ -112,6 +133,7 @@ export function ImageLightbox({
           {hasMany && <p className="gallery-lightbox__count">{index + 1} / {entries.length}</p>}
           <button type="button" className="gallery-lightbox__btn" onClick={requestClose} aria-label={translate(lang, "lightbox.closeAria")} data-cuelume-navigate>{translate(lang, "lightbox.close")} ✕</button>
         </div>
+        <div className={`gallery-lightbox__stage${switching ? " is-switching" : ""}`}>
         <img
           className="gallery-lightbox__img"
           src={entry.src}
@@ -133,6 +155,7 @@ export function ImageLightbox({
             ))}
           </dl>
         )}
+        </div>
         {hasMany && (
           <div className="gallery-lightbox__nav">
             <button
@@ -140,7 +163,7 @@ export function ImageLightbox({
               className="gallery-lightbox__btn"
               onClick={() => {
                 play("ready");
-                onNavigate(prevIndex);
+                navigateAnimated(prevIndex);
               }}
               aria-label={translate(lang, "lightbox.prevAria", { title: entries[prevIndex].title ?? entries[prevIndex].alt })}
             >
@@ -151,7 +174,7 @@ export function ImageLightbox({
               className="gallery-lightbox__btn"
               onClick={() => {
                 play("ready");
-                onNavigate(nextIndex);
+                navigateAnimated(nextIndex);
               }}
               aria-label={translate(lang, "lightbox.nextAria", { title: entries[nextIndex].title ?? entries[nextIndex].alt })}
             >

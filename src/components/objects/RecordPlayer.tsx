@@ -376,6 +376,8 @@ export function RecordPlayer({
           <circle className="deck__label" cx={CENTER.x} cy={CENTER.y} r="14" />
           {art && (
             <image
+              key={art}
+              className="deck__art"
               href={art}
               x="46"
               y="49"
