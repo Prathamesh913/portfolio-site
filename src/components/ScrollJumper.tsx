@@ -802,7 +802,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       return fallback;
     };
 
-    let card = resolveLiveCard();
+    const card = resolveLiveCard();
     if (!card) {
       setMode("off");
       return;
@@ -827,16 +827,18 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     const startTime = performance.now();
     let raf = 0;
 
+    let dropDone = false;
     const frame = (now: number) => {
-      const liveCard = resolveLiveCard();
-      if (!liveCard) {
+      // Locked target: the card captured at drop start owns the whole fall.
+      // Re-resolving per frame let a mid-fall scroll redirect Mario sideways
+      // onto whatever card was then in view.
+      if (!card.isConnected) {
         dismissInvite(false);
         return;
       }
-      card = liveCard;
       const t = Math.min(1, (now - startTime) / DROP_DURATION_MS);
       const eased = t * t;
-      const livePerch = getCardPerch(liveCard, true);
+      const livePerch = getCardPerch(card, true);
       const y = startPoint.y + (livePerch.y - startPoint.y) * eased;
       posRef.current = { x: livePerch.x, y };
       applyPos(posRef.current);
@@ -844,13 +846,14 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       if (t < 1) {
         raf = requestAnimationFrame(frame);
       } else {
+        dropDone = true;
         setPose("land");
         setInviteLanded(true);
         const id = ++fxIdRef.current;
         setDusts([{ id, x: livePerch.x - window.scrollX, y: livePerch.y - window.scrollY }]);
         emitBackdropRipple(livePerch.x - window.scrollX, livePerch.y - window.scrollY, 120, 3);
         window.setTimeout(() => setDusts([]), 300);
-        liveCard.animate(
+        card.animate(
           [{ transform: "translateY(0px)" }, { transform: "translateY(2px)" }, { transform: "translateY(0px)" }],
           { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
         );
@@ -864,12 +867,16 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         dismissInvite(false);
         return;
       }
-      const liveCard = resolveLiveCard();
-      if (liveCard) {
-        const livePerch = getCardPerch(liveCard, true);
-        posRef.current = livePerch;
-        applyPos(livePerch);
+      // During the fall the frame loop owns Mario's position; snapping to
+      // the perch here fought it (Mario blinked onto the card and back).
+      if (!dropDone) return;
+      if (!card.isConnected) {
+        dismissInvite(false);
+        return;
       }
+      const livePerch = getCardPerch(card, true);
+      posRef.current = livePerch;
+      applyPos(livePerch);
     };
     window.addEventListener("scroll", onScrollDismiss, { passive: true });
     window.addEventListener("resize", onScrollDismiss, { passive: true });

@@ -174,6 +174,20 @@ const TOC_KEYS: Record<string, string> = {
 
 const GROUP_KEYS = ["sys.gSurfaces", "sys.gText", "sys.gBrand", "sys.gShape"] as const;
 
+/** Resolve var(--x) aliases one level at a time so copying a token yields
+ *  its concrete value (hex/rem/font stack), not the variable reference. */
+function resolveTokenValue(value: string, tokens: Record<string, string>): string {
+  let v = value.trim();
+  for (let i = 0; i < 5; i++) {
+    const m = v.match(/var\(\s*(--[\w-]+)\s*\)/);
+    if (!m) break;
+    const inner = tokens[m[1]];
+    if (!inner) break;
+    v = v.replace(m[0], inner);
+  }
+  return v;
+}
+
 export function SystemPage() {
   const lang = useLang();
   const desc = localizedSystem[lang];
@@ -325,13 +339,14 @@ export function SystemPage() {
               <ul className="sys-swatches">
                 {group.tokens.map((token, ti) => {
                   const value = tokens[token.name] ?? "";
+                  const copyValue = resolveTokenValue(value, tokens) || `var(${token.name})`;
                   return (
                     <li key={token.name}>
                       <button
                         type="button"
                         className="sys-swatch"
-                        onClick={() => copy(`var(${token.name})`)}
-                        title={translate(lang, "sys.copyVar", { var: `var(${token.name})` })}
+                        onClick={() => copy(copyValue)}
+                        title={translate(lang, "sys.copyVar", { value: copyValue })}
                       >
                         <span
                           className={`sys-swatch__chip is-${token.kind}`}
@@ -349,7 +364,7 @@ export function SystemPage() {
                           <small>{value || "—"}</small>
                         </span>
                         <span className="sys-swatch__copy" aria-hidden="true">
-                          {copied === `var(${token.name})` ? "✓" : "⧉"}
+                          {copied === copyValue ? "✓" : "⧉"}
                         </span>
                       </button>
                     </li>
