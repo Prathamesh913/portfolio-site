@@ -1658,7 +1658,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   .work-row__head, .smaller-row__head { gap: 0.35rem; }
   .exp-modal-backdrop { padding: 0.75rem; }
   .exp-memo-sheet { padding: 1rem 1rem; border-radius: 10px; }
-  .exp-memo-sheet__headers { grid-template-columns: 1fr; gap: 0.6rem; margin-top: 0.85rem; padding-bottom: 0.85rem; }
+  .exp-memo-sheet__headers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 1rem; margin-top: 0.85rem; padding-bottom: 0.85rem; }
   .exp-memo-sheet__headers dd { font-size: 0.82rem; }
   .exp-memo-sheet__body { padding-top: 0.85rem; }
   .exp-memo-list { font-size: 0.83rem; line-height: 1.5; gap: 0.55rem; }

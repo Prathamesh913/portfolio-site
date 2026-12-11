@@ -1,5 +1,5 @@
 // Localized content beyond the UI dictionary: experience highlights,
-// skills, blog titles/descriptions, gallery descriptions, and the system
+// skills, blog titles/descriptions, and the system
 // page descriptors. Keyed by stable ids (org / slug / discipline) or by
 // position where the source lists are fixed. English remains the fallback.
 
@@ -217,31 +217,6 @@ export const localizedBlogs: Record<string, Record<string, LocalizedBlog>> = {
       title: "TimeFeed — अपने बोरिंग समय को वह मज़ा दें जिसका वह हक़दार है",
       description:
         "सप्ताहांत में क्या करें पता नहीं? हाँ, यह वह बुनियादी प्रश्न है जो हर कोई हर सप्ताहांत और किसी भी खाली समय में ख़ुद से पूछता है लेकिन योजना न होने के कारण हर बार समय बर्बाद कर देता है।",
-    },
-  },
-};
-
-export type LocalizedGalleryDesc = { description: string };
-
-export const localizedGalleryDescriptions: Record<string, Record<string, LocalizedGalleryDesc>> = {
-  mr: {
-    "service-checklists-card": {
-      description:
-        "मोठ्या संस्थांमधील आरोग्य, सुरक्षा आणि अनुपालन ऑडिटसाठी चेकलिस्ट — केंद्रातून नेमून द्या, साइटवर पूर्ण करा, केंद्रातून आढावा घ्या",
-    },
-    "mutual-funds-app-card": {
-      description:
-        "पोर्टफोलिओ कामगिरी, जोखीम आणि फंड शोधासाठी एकच गुंतवणूक डॅशबोर्ड.",
-    },
-  },
-  hi: {
-    "service-checklists-card": {
-      description:
-        "बड़ी संस्थाओं में स्वास्थ्य, सुरक्षा और अनुपालन ऑडिट के लिए चेकलिस्ट — केंद्र से सौंपें, साइट पर पूरा करें, केंद्र से समीक्षा करें",
-    },
-    "mutual-funds-app-card": {
-      description:
-        "पोर्टफ़ोलियो प्रदर्शन, जोखिम और फ़ंड खोज के लिए एक ही निवेश डैशबोर्ड।",
     },
   },
 };

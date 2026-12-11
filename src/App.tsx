@@ -29,7 +29,6 @@ import {
   galleryTypeLabel,
   localizeBlog,
   localizeCaseStudy,
-  localizeGalleryItem,
 } from "./data/localized";
 
 const GITHUB_URL = "https://github.com/Prathamesh913";
@@ -156,8 +155,7 @@ function GallerySection() {
     w: item.image.w,
     h: item.image.h,
     title: item.title,
-    meta: galleryMeta(localizeGalleryItem(lang, item), lang),
-    description: item.description,
+    meta: galleryMeta(item, lang),
   }));
   const lightbox = useImageLightbox("gallery-thumb");
 

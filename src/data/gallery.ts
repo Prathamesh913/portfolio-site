@@ -2,7 +2,7 @@
 // Sources:
 // - Homepage Gallery section: https://prathameshdesigns.framer.website/
 // - Collections page cards: https://prathameshdesigns.framer.website/collections
-// Titles, types, years, device badges, descriptions, and point texts are
+// Titles, types, years, device badges, and point texts are
 // preserved verbatim from the source page data. Original display order is
 // kept via imageOrder. No project associations: neither source section
 // carries card-to-case-study links, so no relatedProject values are set.
@@ -23,8 +23,6 @@ export type GalleryItem = {
   year: string;
   /** Device badge from the homepage Gallery. Absent on collections cards. */
   device?: string;
-  /** Card description from the collections page. Absent on homepage gallery items. */
-  description?: string;
   imageOrder: number;
   sourceUrl: string;
 };
@@ -186,7 +184,6 @@ export const galleryItems: GalleryItem[] = [
     image: { src: "/media/gallery/16-service-checklists-card.png", alt: "Service Checklists (Jio)", w: 6400, h: 4800 },
     type: "Web & Mobile",
     year: "2026",
-    description: "Checklists for health, safety, and compliance audits in large organizations — assign centrally, complete on site, review centrally",
     imageOrder: 16,
     sourceUrl: "https://framerusercontent.com/images/w2kb2bHsAmBxRULjQo6FHiAjWyQ.png",
   },
@@ -196,7 +193,6 @@ export const galleryItems: GalleryItem[] = [
     image: { src: "/media/gallery/17-mutual-funds-app-card.png", alt: "Mutual Funds App", w: 2048, h: 1536 },
     type: "Mobile",
     year: "2023",
-    description: "Investment dashboard: portfolio performance, risk, and fund discovery in one place.",
     imageOrder: 17,
     sourceUrl: "https://framerusercontent.com/images/zr8tX91EoKyU9Di8MtMKjtAEA.png",
   }

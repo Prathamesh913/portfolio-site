@@ -5,14 +5,12 @@
 import type { CaseStudy } from "../caseStudies";
 import type { BlogPost } from "../types";
 import type { ExperienceItem } from "../profile";
-import type { GalleryItem } from "../gallery";
 import type { Lang } from "../../lib/i18n";
 import { caseStudiesMr } from "./caseStudies.mr";
 import { caseStudiesHi } from "./caseStudies.hi";
 import {
   localizedBlogs,
   localizedExperience,
-  localizedGalleryDescriptions,
   localizedGalleryTypes,
 } from "./misc";
 
@@ -90,13 +88,6 @@ export function localizeBlog(lang: Lang, post: BlogPost): BlogPost {
   const local = localizedBlogs[lang]?.[post.slug];
   if (!local) return post;
   return { ...post, title: local.title ?? post.title, description: local.description ?? post.description };
-}
-
-export function localizeGalleryItem(lang: Lang, item: GalleryItem): GalleryItem {
-  if (lang === "en") return item;
-  const local = localizedGalleryDescriptions[lang]?.[item.id];
-  if (!local) return item;
-  return { ...item, description: local.description ?? item.description };
 }
 
 export function galleryTypeLabel(lang: Lang, type: string): string {
