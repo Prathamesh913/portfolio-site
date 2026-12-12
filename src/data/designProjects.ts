@@ -22,7 +22,7 @@ export const designProjects: DesignProject[] = [
     scope: ["Product design", "Interaction design", "Linux desktop integration", "Plugin development"],
     tools: ["Quickshell/QML", "JavaScript", "Python 3"],
     timeline: "2026",
-    cover: { src: "/media/case-studies/gamedock/01-product-preview.png", alt: "GameDock panel preview", aspectRatio: "16 / 9", fit: "contain" },
+    cover: { src: "/media/case-studies/gamedock/01-product-preview.webp", alt: "GameDock panel preview", aspectRatio: "16 / 9", fit: "contain" },
     gallery: [],
     content: [
       {

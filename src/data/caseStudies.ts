@@ -313,7 +313,7 @@ export const recognitionPlatform: CaseStudy = {
       id: "screens",
       title: "Screens",
       screens: [
-        { src: `/media/case-studies/recognition-platform/01-timeline.png`, alt: `Timeline`, w: 2048, h: 1456 },
+        { src: `/media/case-studies/recognition-platform/01-timeline.webp`, alt: `Timeline`, w: 2048, h: 1456 },
         { src: `/media/case-studies/recognition-platform/02-employee-management.png`, alt: `Employee Management`, w: 2048, h: 1456 },
         { src: `/media/case-studies/recognition-platform/03-survey-statistics.png`, alt: `Survey Statistics`, w: 2048, h: 1456 },
         { src: `/media/case-studies/recognition-platform/04-redeem-rewards.png`, alt: `Redeem Rewards`, w: 2048, h: 1456 },

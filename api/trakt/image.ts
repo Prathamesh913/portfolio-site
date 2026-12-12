@@ -51,7 +51,7 @@ export default async function handler(req: any, res: any) {
     res.setHeader("Content-Type", upstream.headers.get("content-type") || "image/jpeg");
     res.setHeader(
       "Cache-Control",
-      "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400, immutable"
+      "public, max-age=2592000, s-maxage=31536000, stale-while-revalidate=86400, immutable"
     );
     return res.status(200).send(buffer);
   } catch {

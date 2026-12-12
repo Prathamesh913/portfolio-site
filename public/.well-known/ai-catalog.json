@@ -1,0 +1,10 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "Prathamesh Jadhav",
+    "identifier": "did:web:prathamesh.site",
+    "documentationUrl": "https://prathamesh.site/",
+    "logoUrl": "https://prathamesh.site/favicon.png"
+  },
+  "entries": []
+}

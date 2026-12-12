@@ -70,11 +70,25 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="preconnect" href="https://open.spotify.com" />
-    <!-- Only the three codepoints behind प्र — the backdrop's mark (~1 KB). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- LCP image for the Currently card; it is client-rendered, so preload
+         it to make the request discoverable in the initial document. -->
+    <link rel="preload" as="image" href="/media/currently/cineprint-ios.webp" fetchpriority="high" />
+    <!-- Only the three codepoints behind प्र — the backdrop's mark (~1 KB).
+         Loaded non-blocking: it is decorative and font-display handles the swap. -->
     <link
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@500&text=%E0%A4%AA%E0%A5%8D%E0%A4%B0&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@500&text=%E0%A4%AA%E0%A5%8D%E0%A4%B0&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <title>Prathamesh Jadhav — UI/UX Designer | Design, Build, Explore</title>
     <script type="application/ld+json" id="seo-jsonld">
     {

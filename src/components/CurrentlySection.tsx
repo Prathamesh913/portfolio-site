@@ -86,7 +86,10 @@ export function CurrentlySection() {
           <div className="currently-object currently-object--working">
             <img
               className="currently-working__shot"
-              src="/media/currently/cineprint-ios.png"
+              src="/media/currently/cineprint-ios.webp"
+              width={165}
+              height={358}
+              fetchPriority="high"
               alt="CinePrint iOS app — alternative movie posters and vintage ticket prints"
             />
           </div>

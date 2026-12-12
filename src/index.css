@@ -2859,7 +2859,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
   appearance: none; cursor: pointer;
   padding: 0.16rem 0.45rem;
   border: 1px solid var(--primary); border-radius: 4px;
-  background: var(--accent-primary-muted); color: var(--primary);
+  background: var(--bg); color: var(--primary);
   font-family: var(--font); font-size: 0.68rem; font-weight: 700;
   transition: background 150ms ease, color 150ms ease;
 }

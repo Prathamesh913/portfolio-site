@@ -1,0 +1,20 @@
+# Prathamesh Jadhav
+
+> UI/UX designer at Jio Platforms, designing operational software used by 400,000+ employees, and building small tools in the open.
+
+## Main pages
+
+- [Portfolio home](https://prathamesh.site/): selected work, archive, experience and contact.
+- [Outside of work](https://prathamesh.site/outside): films, books, photos and other things I enjoy.
+- [System](https://prathamesh.site/system): the type, color and motion system behind this site.
+
+## Sections
+
+- [Work](https://prathamesh.site/#work): case studies and tools.
+- [Archive](https://prathamesh.site/#archive): interface screens and writing.
+- [Experience](https://prathamesh.site/#experience): roles and contributions.
+- [Contact](https://prathamesh.site/#contact): get in touch.
+
+## Notes
+
+- The site is also available in Marathi and Hindi.

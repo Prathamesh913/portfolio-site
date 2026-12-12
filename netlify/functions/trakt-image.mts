@@ -41,7 +41,7 @@ export const handler = async (event: { queryStringParameters?: Record<string, st
       headers: {
         "Content-Type": upstream.headers.get("content-type") || "image/jpeg",
         "Cache-Control":
-          "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400, immutable",
+          "public, max-age=2592000, s-maxage=31536000, stale-while-revalidate=86400, immutable",
       },
       body: buffer.toString("base64"),
       isBase64Encoded: true,

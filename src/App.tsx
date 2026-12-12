@@ -121,7 +121,7 @@ function formatBlogDate(iso: string): string {
 function BlogCard({ post }: { post: BlogPost }) {
   const lang = useLang();
   return (
-    <article className="coll-card" role="listitem">
+    <article className="coll-card">
       {post.image && (
         <img className="coll-cover" src={post.image.src} alt={post.image.alt} loading="lazy" decoding="async" width={600} height={400} />
       )}
@@ -162,9 +162,9 @@ function GallerySection() {
   return (
     <div>
       <p className="gallery-note">{translate(lang, "gallery.note")}</p>
-      <div className="gallery-strip" role="list" tabIndex={0} aria-label={translate(lang, "gallery.stripAria", { n: galleryItems.length })}>
+      <div className="gallery-strip" role="group" tabIndex={0} aria-label={translate(lang, "gallery.stripAria", { n: galleryItems.length })}>
         {galleryItems.map((item, i) => (
-          <figure className="gallery-card" role="listitem" key={item.id}>
+          <figure className="gallery-card" key={item.id}>
             <button
               type="button"
               id={`gallery-thumb-${i}`}
@@ -399,7 +399,7 @@ function App() {
             <h2>{translate(lang, "work.heading")} <span className="section-count">{translate(lang, "work.count", { cases: caseProjects.length, tools: toolProjects.length })}</span></h2>
             <p className="work-index-note">{translate(lang, "work.note")}</p>
 
-            <div className="collections-strip" role="list" tabIndex={0} aria-label={translate(lang, "work.stripAria", { n: caseProjects.length })}>
+            <div className="collections-strip" role="group" tabIndex={0} aria-label={translate(lang, "work.stripAria", { n: caseProjects.length })}>
               {caseProjects.map((cs) => {
                 const preview = cs.galleries[0]?.screens[0];
                 const isExploration = cs.kind === "exploration";
@@ -408,7 +408,7 @@ function App() {
                 const actionLabel = isExploration ? translate(lang, "card.viewExploration") : translate(lang, "card.readCaseStudy");
                 const href = `/work/${cs.slug}`;
                 return (
-                  <article className="coll-card coll-card--project" role="listitem" key={cs.slug} id={cs.slug}>
+                  <article className="coll-card coll-card--project" key={cs.slug} id={cs.slug}>
                     {preview && (
                       <a className="coll-media coll-media--link" href={href} aria-label={translate(lang, "card.openProject", { title: cs.title, kind: kindLabel })}>
                         <img className="coll-cover coll-project-cover" src={preview.src} alt="" loading="lazy" decoding="async" width={preview.w} height={preview.h} />
@@ -434,7 +434,7 @@ function App() {
             </div>
 
             <h3 className="work-group-label">{translate(lang, "work.playground")}</h3>
-            <div className="collections-strip" role="list" tabIndex={0} aria-label={translate(lang, "work.playgroundAria", { n: toolProjects.length })}>
+            <div className="collections-strip" role="group" tabIndex={0} aria-label={translate(lang, "work.playgroundAria", { n: toolProjects.length })}>
               {toolProjects.map((project) => {
                 const primaryHref = project.liveUrl ?? project.marketplaceUrl;
                 const primaryLabel = project.liveUrl ? translate(lang, "card.visit") : translate(lang, "card.viewMarketplace");
@@ -453,7 +453,7 @@ function App() {
                   },
                 ].filter((link): link is { href: string; label: string; note: string } => !!link);
                 return (
-                  <article className="coll-card" role="listitem" key={project.slug} id={project.slug}>
+                  <article className="coll-card" key={project.slug} id={project.slug}>
                     {project.cover && !project.cover.src.includes("/placeholder/") && (
                       <span className="coll-media">
                         <img className="coll-cover coll-project-cover" src={project.cover.src} alt="" loading="lazy" decoding="async" />
@@ -506,11 +506,11 @@ function App() {
                   return (
                     <>
                       <h3 className="blog-series-label">{blogSeries["enterprise-ux"]}<span> · {translate(lang, "archive.seriesMeta", { n: seriesPosts.length })}</span></h3>
-                      <div className="collections-strip" role="list" tabIndex={0} aria-label={translate(lang, "archive.enterpriseAria", { n: seriesPosts.length })}>
+                      <div className="collections-strip" role="group" tabIndex={0} aria-label={translate(lang, "archive.enterpriseAria", { n: seriesPosts.length })}>
                         {seriesPosts.map((post) => <BlogCard key={post.slug} post={post} />)}
                       </div>
                       <h3 className="blog-series-label">{translate(lang, "archive.articles")}<span> · {standalonePosts.length}</span></h3>
-                      <div className="collections-strip" role="list" tabIndex={0} aria-label={translate(lang, "archive.articlesAria", { n: standalonePosts.length })}>
+                      <div className="collections-strip" role="group" tabIndex={0} aria-label={translate(lang, "archive.articlesAria", { n: standalonePosts.length })}>
                         {standalonePosts.map((post) => <BlogCard key={post.slug} post={post} />)}
                       </div>
                     </>
