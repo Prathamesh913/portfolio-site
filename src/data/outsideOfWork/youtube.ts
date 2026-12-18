@@ -25,7 +25,7 @@ export const youtubeChannel = {
     "Welcome to Books & Frames! This channel is all about exploring stories from books, classic and niche movies, and sometimes K-dramas. We dive into interesting themes, compare books with their movie adaptations, and uncover the deeper ideas behind them.",
 };
 
-const thumb = (id: string) => `/media/outside-of-work/youtube/yt-${id}.jpg`;
+const thumb = (id: string) => `/media/outside-of-work/youtube/yt-${id}.webp`;
 
 export const youtubeVideos: YouTubeItem[] = [
   {

@@ -93,7 +93,7 @@ export function BuildProjectPage({ project }: { project: BuildProject }) {
               <section className="cs-section section-frame" key={i}>
                 <div className="cs-screens">
                   <figure className="cs-screen">
-                    <img src={block.media.src} alt={block.media.alt} loading="lazy" decoding="async" />
+                    <img src={block.media.src} alt={block.media.alt} loading="lazy" decoding="async" width={block.media.w} height={block.media.h} />
                     {block.caption && <figcaption>{block.caption}</figcaption>}
                   </figure>
                 </div>

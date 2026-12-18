@@ -16,6 +16,7 @@ import { ImageLightbox, useImageLightbox, type LightboxEntry } from "./ImageLigh
 import { useInViewOnce } from "../lib/useInViewOnce";
 import { translate, useLang } from "../lib/i18n";
 import { effectiveReducedMotion } from "../lib/preferences";
+import { buildSrcSet, PHOTO_VARIANTS } from "../lib/responsive";
 
 // Fixed, hand-arranged tilt per print (never random), so the line looks hung
 // rather than generated. Cycled if the collection grows.
@@ -150,6 +151,8 @@ export function PhotoLine({ photos }: { photos: Photo[] }) {
                     <span className="polaroid__media">
                       <img
                         src={photo.src}
+                        srcSet={buildSrcSet(photo.src, photo.w, PHOTO_VARIANTS)}
+                        sizes="(max-width: 600px) 160px, 184px"
                         alt={photo.alt}
                         width={photo.w}
                         height={photo.h}

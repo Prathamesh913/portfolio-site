@@ -4,6 +4,7 @@ import { CASE_ORDER, allCaseStudies } from "../data/caseStudies";
 import { ImageLightbox, useImageLightbox } from "./ImageLightbox";
 import { GoToTop, ScrollProgress, SiteHeader } from "./SiteHeader";
 import { localizedStatus, translate, useLang } from "../lib/i18n";
+import { buildSrcSet, SCREEN_VARIANTS } from "../lib/responsive";
 
 function getRelated(slug: string): { prev?: CaseStudy; next?: CaseStudy } {
   const i = CASE_ORDER.indexOf(slug);
@@ -53,7 +54,16 @@ function CaseStudyGallery({ gallery }: { gallery: CaseStudy["galleries"][number]
               data-cuelume-navigate
               onClick={() => lightbox.open(i)}
             >
-              <img src={s.src} alt={s.alt} loading="lazy" decoding="async" width={s.w} height={s.h} />
+              <img
+                src={s.src}
+                srcSet={buildSrcSet(s.src, s.w, SCREEN_VARIANTS)}
+                sizes="(max-width: 600px) 60vw, 416px"
+                alt={s.alt}
+                loading="lazy"
+                decoding="async"
+                width={s.w}
+                height={s.h}
+              />
             </button>
             <figcaption>
               <span className="cs-screen-name">{s.alt}</span>

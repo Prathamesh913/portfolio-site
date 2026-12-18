@@ -24,6 +24,7 @@ import { useInViewOnce } from "./lib/useInViewOnce";
 import { SkeletonUntilView } from "./lib/skullet";
 import { useKeyboardShortcuts } from "./lib/useKeyboardShortcuts";
 import { effectiveReducedMotion } from "./lib/preferences";
+import { buildSrcSet, SCREEN_VARIANTS, THUMB_VARIANTS } from "./lib/responsive";
 import { localizedStatus, translate, useLang, type Lang } from "./lib/i18n";
 import {
   galleryTypeLabel,
@@ -123,7 +124,17 @@ function BlogCard({ post }: { post: BlogPost }) {
   return (
     <article className="coll-card">
       {post.image && (
-        <img className="coll-cover" src={post.image.src} alt={post.image.alt} loading="lazy" decoding="async" width={600} height={400} />
+        <img
+          className="coll-cover"
+          src={post.image.src}
+          srcSet={buildSrcSet(post.image.src, post.image.w, THUMB_VARIANTS)}
+          sizes="(max-width: 600px) 85vw, 320px"
+          alt={post.image.alt}
+          loading="lazy"
+          decoding="async"
+          width={post.image.w ?? 600}
+          height={post.image.h ?? 400}
+        />
       )}
       <p className="coll-meta">
         {formatBlogDate(post.date)}
@@ -176,6 +187,8 @@ function GallerySection() {
             >
               <img
                 src={item.image.src}
+                srcSet={buildSrcSet(item.image.src, item.image.w, SCREEN_VARIANTS)}
+                sizes="(max-width: 600px) 58vw, 304px"
                 alt=""
                 loading="lazy"
                 decoding="async"
@@ -411,7 +424,17 @@ function App() {
                   <article className="coll-card coll-card--project" key={cs.slug} id={cs.slug}>
                     {preview && (
                       <a className="coll-media coll-media--link" href={href} aria-label={translate(lang, "card.openProject", { title: cs.title, kind: kindLabel })}>
-                        <img className="coll-cover coll-project-cover" src={preview.src} alt="" loading="lazy" decoding="async" width={preview.w} height={preview.h} />
+                        <img
+                          className="coll-cover coll-project-cover"
+                          src={preview.src}
+                          srcSet={buildSrcSet(preview.src, preview.w, SCREEN_VARIANTS)}
+                          sizes="(max-width: 600px) 60vw, 344px"
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          width={preview.w}
+                          height={preview.h}
+                        />
                         <span className="coll-media__cta" aria-hidden="true">View <span className="coll-link__arrow">→</span></span>
                       </a>
                     )}
@@ -456,7 +479,17 @@ function App() {
                   <article className="coll-card" key={project.slug} id={project.slug}>
                     {project.cover && !project.cover.src.includes("/placeholder/") && (
                       <span className="coll-media">
-                        <img className="coll-cover coll-project-cover" src={project.cover.src} alt="" loading="lazy" decoding="async" />
+                        <img
+                          className="coll-cover coll-project-cover"
+                          src={project.cover.src}
+                          srcSet={buildSrcSet(project.cover.src, project.cover.w, THUMB_VARIANTS)}
+                          sizes="(max-width: 600px) 72vw, 328px"
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          width={project.cover.w}
+                          height={project.cover.h}
+                        />
                       </span>
                     )}
                     <h3 className="coll-title"><a className="work-title-link" href={`/work/${project.slug}`}>{project.title}</a></h3>

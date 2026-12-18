@@ -31,7 +31,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "timeline",
     title: "Timeline",
-    image: { src: "/media/gallery/01-timeline.png", alt: "Timeline", w: 2048, h: 1456 },
+    image: { src: "/media/gallery/01-timeline.webp", alt: "Timeline", w: 2048, h: 1456 },
     type: "Social",
     year: "2023",
     device: "Web",
@@ -41,7 +41,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "analytix-landing-page",
     title: "Analytix Landing Page",
-    image: { src: "/media/gallery/02-analytix-landing-page.png", alt: "Analytix Landing Page", w: 2048, h: 1536 },
+    image: { src: "/media/gallery/02-analytix-landing-page.webp", alt: "Analytix Landing Page", w: 2048, h: 1536 },
     type: "Landing Page",
     year: "2024",
     device: "Web",
@@ -51,7 +51,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "check-vehicle-details",
     title: "Check Vehicle Details",
-    image: { src: "/media/gallery/03-check-vehicle-details.png", alt: "Check Vehicle Details", w: 2048, h: 1536 },
+    image: { src: "/media/gallery/03-check-vehicle-details.webp", alt: "Check Vehicle Details", w: 2048, h: 1536 },
     type: "Cards",
     year: "2023",
     device: "Mobile",
@@ -61,7 +61,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "survey-statistics",
     title: "Survey Statistics",
-    image: { src: "/media/gallery/04-survey-statistics.png", alt: "Survey Statistics", w: 2048, h: 1456 },
+    image: { src: "/media/gallery/04-survey-statistics.webp", alt: "Survey Statistics", w: 2048, h: 1456 },
     type: "Dashboard",
     year: "2023",
     device: "Web",
@@ -71,7 +71,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "redeem-rewards",
     title: "Redeem Rewards",
-    image: { src: "/media/gallery/05-redeem-rewards.png", alt: "Redeem Rewards", w: 2048, h: 1456 },
+    image: { src: "/media/gallery/05-redeem-rewards.webp", alt: "Redeem Rewards", w: 2048, h: 1456 },
     type: "Store",
     year: "2023",
     device: "Web",
@@ -81,7 +81,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "analytix-pricing-page",
     title: "Analytix Pricing Page",
-    image: { src: "/media/gallery/06-analytix-pricing-page.png", alt: "Analytix Pricing Page", w: 2048, h: 1422 },
+    image: { src: "/media/gallery/06-analytix-pricing-page.webp", alt: "Analytix Pricing Page", w: 2048, h: 1422 },
     type: "Pricing",
     year: "2024",
     device: "Web",
@@ -91,7 +91,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "employee-management",
     title: "Employee Management",
-    image: { src: "/media/gallery/07-employee-management.png", alt: "Employee Management", w: 2048, h: 1456 },
+    image: { src: "/media/gallery/07-employee-management.webp", alt: "Employee Management", w: 2048, h: 1456 },
     type: "Masters",
     year: "2023",
     device: "Web",
@@ -101,7 +101,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "settings",
     title: "Settings",
-    image: { src: "/media/gallery/08-settings.png", alt: "Settings", w: 2048, h: 1536 },
+    image: { src: "/media/gallery/08-settings.webp", alt: "Settings", w: 2048, h: 1536 },
     type: "Menu",
     year: "2024",
     device: "Mobile",
@@ -111,7 +111,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "client-profile-policies-purchased",
     title: "Client Profile - Policies Purchased",
-    image: { src: "/media/gallery/09-client-profile-policies-purchased.png", alt: "Client Profile - Policies Purchased", w: 2048, h: 1536 },
+    image: { src: "/media/gallery/09-client-profile-policies-purchased.webp", alt: "Client Profile - Policies Purchased", w: 2048, h: 1536 },
     type: "Cards",
     year: "2023",
     device: "Mobile",
@@ -121,7 +121,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "appreciation-requests",
     title: "Appreciation Requests",
-    image: { src: "/media/gallery/10-appreciation-requests.png", alt: "Appreciation Requests", w: 2048, h: 1456 },
+    image: { src: "/media/gallery/10-appreciation-requests.webp", alt: "Appreciation Requests", w: 2048, h: 1456 },
     type: "Requests",
     year: "2023",
     device: "Web",
@@ -131,7 +131,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "analytix-blogs-page",
     title: "Analytix Blogs Page",
-    image: { src: "/media/gallery/11-analytix-blogs-page.png", alt: "Analytix Blogs Page", w: 2048, h: 1422 },
+    image: { src: "/media/gallery/11-analytix-blogs-page.webp", alt: "Analytix Blogs Page", w: 2048, h: 1422 },
     type: "Blogs",
     year: "2024",
     device: "Web",
@@ -141,7 +141,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "sidebar-apps-calendar",
     title: "Sidebar Apps - Calendar",
-    image: { src: "/media/gallery/12-sidebar-apps-calendar.png", alt: "Sidebar Apps - Calendar", w: 2048, h: 1728 },
+    image: { src: "/media/gallery/12-sidebar-apps-calendar.webp", alt: "Sidebar Apps - Calendar", w: 2048, h: 1728 },
     type: "Calendar",
     year: "2024",
     device: "Web",
@@ -151,7 +151,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "product-or-service-cards",
     title: "Product or Service Cards",
-    image: { src: "/media/gallery/13-product-or-service-cards.png", alt: "Product or Service Cards", w: 2048, h: 1456 },
+    image: { src: "/media/gallery/13-product-or-service-cards.webp", alt: "Product or Service Cards", w: 2048, h: 1456 },
     type: "Cards",
     year: "2023",
     device: "Web",
@@ -161,7 +161,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "fruits-category-subcategory-details",
     title: "Fruits - Category, Sub-Category & Details",
-    image: { src: "/media/gallery/14-fruits-category-subcategory-details.png", alt: "Fruits - Category, Sub-Category & Details", w: 2048, h: 1536 },
+    image: { src: "/media/gallery/14-fruits-category-subcategory-details.webp", alt: "Fruits - Category, Sub-Category & Details", w: 2048, h: 1536 },
     type: "E-commerce",
     year: "2024",
     device: "Mobile",
@@ -171,7 +171,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "confirm-itinerary-details",
     title: "Confirm Itinerary Details",
-    image: { src: "/media/gallery/15-confirm-itinerary-details.png", alt: "Confirm Itinerary Details", w: 2048, h: 1536 },
+    image: { src: "/media/gallery/15-confirm-itinerary-details.webp", alt: "Confirm Itinerary Details", w: 2048, h: 1536 },
     type: "Modal",
     year: "2024",
     device: "Web",
@@ -181,7 +181,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "service-checklists-card",
     title: "Service Checklists (Jio)",
-    image: { src: "/media/gallery/16-service-checklists-card.png", alt: "Service Checklists (Jio)", w: 6400, h: 4800 },
+    image: { src: "/media/gallery/16-service-checklists-card.webp", alt: "Service Checklists (Jio)", w: 2048, h: 1536 },
     type: "Web & Mobile",
     year: "2026",
     imageOrder: 16,
@@ -190,7 +190,7 @@ export const galleryItems: GalleryItem[] = [
   {
     id: "mutual-funds-app-card",
     title: "Mutual Funds App",
-    image: { src: "/media/gallery/17-mutual-funds-app-card.png", alt: "Mutual Funds App", w: 2048, h: 1536 },
+    image: { src: "/media/gallery/17-mutual-funds-app-card.webp", alt: "Mutual Funds App", w: 2048, h: 1536 },
     type: "Mobile",
     year: "2023",
     imageOrder: 17,

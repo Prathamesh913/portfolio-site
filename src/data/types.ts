@@ -6,6 +6,8 @@ export type MediaAsset = {
   kind?: MediaKind;
   aspectRatio?: string;
   fit?: "cover" | "contain";
+  w?: number;
+  h?: number;
 };
 
 export type ContentBlock =
@@ -90,7 +92,7 @@ export type BlogPost = {
   /** Canonical Medium URL. */
   url: string;
   /** Actual article cover image recovered from the source page. Alt is empty because the visible title sits directly beside it. */
-  image?: { src: string; alt: string };
+  image?: { src: string; alt: string; w?: number; h?: number };
   /** Series id, resolved through blogSeries. */
   series?: string;
   /** 1-based position within its series (publication order). */
