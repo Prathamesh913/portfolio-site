@@ -41,7 +41,9 @@ const cases = caseSlugs.map((slug) => {
   const title = field(win, "title");
   const desc = field(win, "summary") || field(win, "cardSummary");
   if (!title || !desc) throw new Error(`missing title/summary for case ${slug}`);
-  return { slug, title, company: field(win, "company"), desc };
+  const ogImage = `/og/case-${slug}.png`;
+  const image = existsSync(join(dist, "." + ogImage)) ? ogImage : "";
+  return { slug, title, company: field(win, "company"), desc, image };
 });
 
 const buildSrc = read("src/data/buildProjects.ts");
@@ -50,8 +52,11 @@ const builds = [...buildSrc.matchAll(/slug: "([a-z0-9-]+)"/g)].map((m) => {
   const title = field(win, "title");
   const desc = field(win, "tagline") || field(win, "cardSummary") || field(win, "description");
   if (!title || !desc) throw new Error(`missing title/description for build ${m[1]}`);
-  const cover = (win.match(/cover: \{ src: "([^"]*)"/) || [])[1] || "";
-  return { slug: m[1], title, desc, cover };
+  const coverMatch = win.match(/cover: \{ src: "([^"]*)"[^\n]*?w: (\d+), h: (\d+)/);
+  const cover = coverMatch ? coverMatch[1] : "";
+  const coverW = coverMatch ? Number(coverMatch[2]) : 0;
+  const coverH = coverMatch ? Number(coverMatch[3]) : 0;
+  return { slug: m[1], title, desc, cover, coverW, coverH };
 });
 
 // --- Shell rendering ---
@@ -75,10 +80,19 @@ function render(route) {
   setMeta(/<link rel="canonical" href=".*?" \/>/, `<link rel="canonical" href="${canonical}" />`);
   if (route.image) {
     const abs = SITE + route.image;
+    const imageType = route.image.endsWith(".webp") ? "image/webp" : "image/png";
     setMeta(/<meta property="og:image" content=".*?" \/>/, `<meta property="og:image" content="${abs}" />`);
     setMeta(/<meta property="og:image:secure_url" content=".*?" \/>/, `<meta property="og:image:secure_url" content="${abs}" />`);
+    setMeta(/<meta property="og:image:type" content=".*?" \/>/, `<meta property="og:image:type" content="${imageType}" />`);
     setMeta(/<meta name="twitter:image" content=".*?" \/>/, `<meta name="twitter:image" content="${abs}" />`);
-    html = html.replace(/<meta property="og:image:(?:width|height)"[^>]*>\n/g, "");
+    if (route.imageWidth && route.imageHeight) {
+      setMeta(/<meta property="og:image:width" content=".*?" \/>/, `<meta property="og:image:width" content="${route.imageWidth}" />`);
+      setMeta(/<meta property="og:image:height" content=".*?" \/>/, `<meta property="og:image:height" content="${route.imageHeight}" />`);
+    }
+    if (route.imageAlt) {
+      setMeta(/<meta property="og:image:alt" content=".*?" \/>/, `<meta property="og:image:alt" content="${escAttr(route.imageAlt)}" />`);
+      setMeta(/<meta name="twitter:image:alt" content=".*?" \/>/, `<meta name="twitter:image:alt" content="${escAttr(route.imageAlt)}" />`);
+    }
   }
   const ld = JSON.stringify({ "@context": "https://schema.org", ...route.schema });
   setMeta(
@@ -132,12 +146,17 @@ const routes = [
       h1: `${c.title} — ${c.company}`,
       desc,
       type: "article",
+      image: c.image,
+      imageWidth: c.image ? 1200 : 0,
+      imageHeight: c.image ? 630 : 0,
+      imageAlt: `${c.title} — ${c.company}`,
       schema: {
         "@type": "CreativeWork",
         name: c.title,
         headline: c.title,
         description: desc,
         url: `${SITE}/work/${c.slug}`,
+        image: c.image ? SITE + c.image : undefined,
         author,
       },
     };
@@ -148,6 +167,9 @@ const routes = [
     return {
       path: `/work/${b.slug}`,
       title: `${b.title} | Prathamesh Jadhav`,
+      imageWidth: b.coverW,
+      imageHeight: b.coverH,
+      imageAlt: `${b.title} project cover`,
       h1: b.title,
       desc,
       type: "website",
