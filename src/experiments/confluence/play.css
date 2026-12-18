@@ -1,0 +1,344 @@
+@font-face {
+  font-family: "OpenMono";
+  src: url("./fonts/OpenMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-stretch: 100%;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "OpenMono";
+  src: url("./fonts/OpenMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-stretch: 100%;
+  font-style: normal;
+  font-display: swap;
+}
+
+.confluence-frame {
+  --radius-pill: 999px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.confluence-wheel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  flex: 1;
+  align-items: stretch;
+  min-height: 100%;
+}
+
+.confluence-wheel .confluence {
+  height: 100%;
+  min-height: min(72vh, 640px);
+}
+
+.confluence-wheel__deck {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  height: 100%;
+  padding: 24px 16px;
+  border-left: 1px solid var(--border);
+}
+
+.confluence-files__copy {
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+.confluence-files__copy:active,
+.confluence-wheel__screw:active {
+  transform: scale(0.97);
+}
+
+.confluence-files__copy:focus-visible,
+.confluence-wheel__screw:focus-visible,
+.confluence-wheel__hub:focus-visible,
+.confluence-wheel__rotor:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.confluence-wheel__screw[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--accent-primary) 55%, transparent);
+  background: var(--accent-primary-muted);
+}
+
+.confluence-wheel__screw {
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.confluence-wheel__housing {
+  position: relative;
+  width: 188px;
+  height: 188px;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.confluence-wheel__pointer {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  border-right: 6px solid transparent;
+  border-left: 6px solid transparent;
+  border-top: 9px solid var(--accent-primary);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.confluence-wheel__rotor {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    transparent 0 7deg,
+    color-mix(in srgb, var(--ink) 18%, transparent) 7deg 8deg
+  );
+  box-shadow:
+    inset 0 0 0 18px var(--panel),
+    inset 0 0 0 19px var(--border);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.confluence-wheel__rotor[data-dragging] {
+  cursor: grabbing;
+}
+
+.confluence-wheel__mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  pointer-events: none;
+}
+
+.confluence-wheel__mark[data-current] {
+  color: var(--ink);
+}
+
+.confluence-wheel__hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: 96px;
+  height: 96px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 650;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.confluence-wheel__hint {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  color: var(--muted);
+  font-size: 0.58rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.confluence-wheel__hub:hover .confluence-wheel__hint,
+.confluence-wheel__hub:focus-visible .confluence-wheel__hint {
+  opacity: 1;
+}
+
+.confluence-wheel__hub:active {
+  transform: translate(-50%, -50%) scale(0.97);
+}
+
+.confluence-files {
+  --mono: "OpenMono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --tok-str: #e6b450;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  height: min(72vh, 640px);
+  min-height: 0;
+  overflow: hidden;
+  font-feature-settings: "calt" 1;
+}
+
+:root[data-theme="light"] .confluence-files {
+  --tok-str: #9a5b00;
+}
+
+.confluence-files__code {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.confluence-files__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--ink-soft);
+  font-family: var(--font);
+  font-size: 0.78rem;
+}
+
+.confluence-files__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.confluence-files__name {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+.confluence-files__code pre {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 18px 20px;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink);
+  tab-size: 2;
+}
+
+.tok-key {
+  color: var(--accent-secondary);
+}
+
+.tok-str {
+  color: var(--tok-str);
+}
+
+.tok-comment {
+  color: var(--muted);
+}
+
+.tok-tag {
+  color: var(--accent-primary);
+}
+
+@media (max-width: 800px) {
+  .confluence-wheel {
+    grid-template-columns: 1fr;
+  }
+
+  .confluence-wheel .confluence {
+    min-height: clamp(300px, 46vh, 400px);
+  }
+
+  .confluence-wheel__deck {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: auto auto;
+    justify-content: center;
+    align-content: center;
+    justify-items: center;
+    column-gap: 20px;
+    row-gap: 16px;
+    height: auto;
+    padding: 28px 12px 32px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .confluence-wheel__deck > .confluence-wheel__screw:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .confluence-wheel__deck > .confluence-wheel__housing {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .confluence-wheel__deck > .confluence-wheel__screw:last-child {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .confluence-files__copy:hover,
+  .confluence-wheel__screw:hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confluence-files__copy,
+  .confluence-wheel__screw,
+  .confluence-wheel__hint {
+    transition: none;
+  }
+}

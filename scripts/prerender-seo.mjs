@@ -1,7 +1,7 @@
 // Prerender per-route HTML shells with route-specific SEO metadata.
 //
 // The SPA is hash-routed in-app, so crawlers/shares landing on real paths
-// (/work/<slug>, /outside, /system) get static shells carrying the correct
+// (/work/<slug>, /outside, /system, /experiments) get static shells carrying the correct
 // title, description, canonical, Open Graph/Twitter tags, JSON-LD, and a
 // no-JS fallback inside #root (replaced on mount by React). Also emits
 // dist/sitemap.xml. Run automatically as the last step of `npm run build`.
@@ -119,6 +119,36 @@ const routes = [
       name: "Outside of Work",
       description: "Books, films, photography, and things Prathamesh Jadhav watches, reads, photographs, and makes outside of design work.",
       url: `${SITE}/outside`,
+      isPartOf: { "@id": `${SITE}/#website` },
+      author,
+    },
+  },
+  {
+    path: "/experiments",
+    title: "Experiments — Prathamesh Jadhav",
+    h1: "Things to play with",
+    desc: "Interactive components from Prathamesh Jadhav. Play with one, then copy its source into your own app.",
+    type: "website",
+    schema: {
+      "@type": "WebPage",
+      name: "Experiments",
+      description: "Interactive components from Prathamesh Jadhav. Play with one, then copy its source into your own app.",
+      url: `${SITE}/experiments`,
+      isPartOf: { "@id": `${SITE}/#website` },
+      author,
+    },
+  },
+  {
+    path: "/experiments/confluence",
+    title: "Confluence — Experiments | Prathamesh Jadhav",
+    h1: "Confluence",
+    desc: "Four roots draw inward and lock into one knot. Play with the wheel, then copy Confluence.tsx.",
+    type: "website",
+    schema: {
+      "@type": "WebPage",
+      name: "Confluence",
+      description: "Four roots draw inward and lock into one knot. Play with the wheel, then copy Confluence.tsx.",
+      url: `${SITE}/experiments/confluence`,
       isPartOf: { "@id": `${SITE}/#website` },
       author,
     },

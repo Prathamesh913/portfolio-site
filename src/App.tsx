@@ -44,6 +44,10 @@ const OutsideOfWorkPage = lazy(() =>
 const SystemPage = lazy(() =>
   import("./components/SystemPage").then((m) => ({ default: m.SystemPage }))
 );
+const ExperimentsPage = lazy(() =>
+  import("./components/ExperimentsPage").then((m) => ({ default: m.ExperimentsPage }))
+);
+
 const routeFallback = <div className="route-fallback" aria-busy="true" />;
 
 /** Fade-and-rise a section the first time it scrolls into view. */
@@ -78,6 +82,18 @@ function isOutsideRoute(): boolean {
 function isSystemRoute(): boolean {
   const { pathname, hash } = window.location;
   return pathname === "/system" || pathname === "/system/" || hash === "#/system" || hash === "#/design-system";
+}
+
+function getExperimentSlug(): string | null {
+  const pathMatch = window.location.pathname.match(/^\/experiments\/([a-z0-9-]+)\/?$/);
+  if (pathMatch) return pathMatch[1];
+  const hashMatch = window.location.hash.match(/^#\/experiments\/([a-z0-9-]+)/);
+  return hashMatch ? hashMatch[1] : null;
+}
+
+function isExperimentsRoute(): boolean {
+  const { pathname, hash } = window.location;
+  return pathname === "/experiments" || pathname === "/experiments/" || hash === "#/experiments" || getExperimentSlug() !== null;
 }
 
 function isNonEmpty(value: string | undefined): value is string {
@@ -254,6 +270,8 @@ function App() {
   const [caseSlug, setCaseSlug] = useState<string | null>(getCaseSlug());
   const [outsideRoute, setOutsideRoute] = useState<boolean>(isOutsideRoute());
   const [systemRoute, setSystemRoute] = useState<boolean>(isSystemRoute());
+  const [experimentsRoute, setExperimentsRoute] = useState<boolean>(isExperimentsRoute());
+  const [experimentSlug, setExperimentSlug] = useState<string | null>(getExperimentSlug());
   const [archiveView, setArchiveView] = useState<ArchiveView>(getArchiveView);
 
   const revealWork = useReveal<HTMLElement>();
@@ -303,13 +321,15 @@ function App() {
       const slug = getCaseSlug();
       const outside = isOutsideRoute();
       const system = isSystemRoute();
+      const experiments = isExperimentsRoute();
       setCaseSlug(slug);
       setOutsideRoute(outside);
       setSystemRoute(system);
+      setExperimentsRoute(experiments);
+      setExperimentSlug(getExperimentSlug());
       // Only subpages reset scroll; in-page anchors (#work, #cs-overview)
       // keep the reader where they are.
-      if (slug || outside || system) window.scrollTo(0, 0);
-
+      if (slug || outside || system || experiments) window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", onRouteChange);
     window.addEventListener("popstate", onRouteChange);
@@ -324,16 +344,18 @@ function App() {
     if (
       !outsideRoute &&
       !systemRoute &&
+      !experimentsRoute &&
       (!caseSlug || (!caseStudies[caseSlug] && !buildProjectsBySlug[caseSlug]))
     ) {
       document.title = "Prathamesh | Design, build, explore";
     }
-  }, [caseSlug, outsideRoute, systemRoute]);
+  }, [caseSlug, outsideRoute, systemRoute, experimentsRoute]);
 
   useEffect(() => {
     if (
       systemRoute ||
       outsideRoute ||
+      experimentsRoute ||
       (caseSlug && (caseStudies[caseSlug] || buildProjectsBySlug[caseSlug]))
     )
       return;
@@ -351,7 +373,18 @@ function App() {
     );
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [caseSlug, outsideRoute, systemRoute]);
+  }, [caseSlug, outsideRoute, systemRoute, experimentsRoute]);
+
+  if (experimentsRoute) {
+    return (
+      <>
+        {booted && <InitialLoader onDone={handleBootDone} />}
+        <Suspense fallback={routeFallback}>
+          <ExperimentsPage slug={experimentSlug} />
+        </Suspense>
+      </>
+    );
+  }
 
   if (systemRoute) {
     return (
@@ -616,6 +649,7 @@ function App() {
             <p className="footer-meta">
               © 2026 Prathamesh · <a href="#top">{translate(lang, "footer.top")} ↑</a> ·{" "}
               <a href="/system">{translate(lang, "footer.system")}</a> ·{" "}
+              <a href="/experiments">Experiments</a> ·{" "}
               <button
                 type="button"
                 className="footer-play"

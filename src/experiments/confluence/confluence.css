@@ -1,0 +1,615 @@
+/* Confluence — reusable multi-variant visualization component. */
+
+.confluence {
+  --cf-s0: #ec5b2b;
+  --cf-s1: #6ba1e6;
+  --cf-s2: #e6b450;
+  --cf-s3: #93c08c;
+
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  min-height: min(72vh, 560px);
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  border-radius: inherit;
+  background: var(--bg);
+}
+
+.confluence__canvas {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px 14px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.confluence__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 520px;
+  overflow: visible;
+}
+
+/* Plate & controls */
+
+.confluence__plate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 12px 18px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  font-family: var(--font);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.confluence__meta {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.confluence__title {
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.confluence__phase {
+  color: var(--muted);
+  font-weight: 500;
+  min-width: 6em;
+}
+
+.confluence__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.confluence__source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out);
+}
+
+.confluence__source i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fan);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--fan) 24%, transparent);
+}
+
+.confluence__source:hover {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--fan) 40%, transparent);
+  background: color-mix(in srgb, var(--fan) 10%, transparent);
+}
+
+.confluence__source[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--fan);
+  background: color-mix(in srgb, var(--fan) 16%, transparent);
+}
+
+.confluence__source:focus-visible,
+.confluence__toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.confluence__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+
+.confluence__toggle:hover {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-muted);
+}
+
+.confluence__toggle-icon {
+  width: 8px;
+  height: 10px;
+  flex: none;
+}
+
+.confluence__still {
+  color: var(--muted);
+}
+
+/* Shared central neon knot */
+
+.confluence-crown-ring[data-thread="0"],
+.confluence-crown-warm-ring[data-ring="0"],
+.confluence-crown-neon-aura[data-neon-aura="0"],
+.confluence-crown-neon-core[data-neon-core="0"] {
+  --thread-color: var(--cf-s0);
+}
+
+.confluence-crown-ring[data-thread="1"],
+.confluence-crown-warm-ring[data-ring="1"],
+.confluence-crown-neon-aura[data-neon-aura="1"],
+.confluence-crown-neon-core[data-neon-core="1"] {
+  --thread-color: var(--cf-s1);
+}
+
+.confluence-crown-ring[data-thread="2"],
+.confluence-crown-warm-ring[data-ring="2"],
+.confluence-crown-neon-aura[data-neon-aura="2"],
+.confluence-crown-neon-core[data-neon-core="2"] {
+  --thread-color: var(--cf-s2);
+}
+
+.confluence-crown-ring[data-thread="3"],
+.confluence-crown-warm-ring[data-ring="3"],
+.confluence-crown-neon-aura[data-neon-aura="3"],
+.confluence-crown-neon-core[data-neon-core="3"] {
+  --thread-color: var(--cf-s3);
+}
+
+.confluence-crown-ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--thread-color, var(--ink)) 58%, var(--ink));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.confluence-crown-neon-aura {
+  fill: none;
+  stroke: var(--thread-color, #ec5b2b);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.confluence-crown-warm-ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--thread-color, #ec5b2b) 58%, var(--ink));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.confluence-crown-neon-core {
+  fill: none;
+  stroke: color-mix(in srgb, var(--thread-color, #ec5b2b) 24%, white);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.confluence-pith {
+  fill: color-mix(in srgb, var(--accent-primary) 42%, white);
+  stroke: none;
+}
+
+/* Variant: Weave */
+
+.weave__halo {
+  pointer-events: none;
+}
+
+.weave__strand {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fan, var(--ink)) 58%, var(--ink));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 180ms var(--ease-out);
+}
+
+.weave__rope {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 45%, #2a2a2a);
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+.weave__rope-hatch {
+  fill: none;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.weave__rope-filament {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fan, var(--ink)) 58%, var(--ink));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.92;
+  transition: opacity 200ms var(--ease-out);
+}
+
+.weave__rope-filament.is-dim {
+  opacity: 0.12;
+}
+
+.weave__knot-face {
+  fill: var(--bg);
+  stroke: color-mix(in srgb, var(--accent-primary) 42%, var(--ink));
+}
+
+.weave__knot-dot {
+  fill: var(--ink);
+}
+
+.weave__fan {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.weave__fan.is-dim {
+  opacity: 0.12;
+}
+
+.weave__fan.is-focus .weave__strand {
+  stroke: var(--fan);
+}
+
+.weave__sparks {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.weave__sparks.is-dim {
+  opacity: 0.12;
+}
+
+/* Variant: Halo */
+
+.halo__backdrop {
+  pointer-events: none;
+}
+
+.halo__ring line {
+  stroke: var(--ink);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.halo__orbit {
+  fill: none;
+  stroke: var(--ink);
+  stroke-opacity: 0.24;
+  stroke-width: 1;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+}
+
+.halo__branch {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fan, var(--ink)) 58%, var(--ink));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 180ms var(--ease-out);
+}
+
+.halo__root {
+  opacity: 0.86;
+}
+
+.halo__channel {
+  opacity: 0.92;
+}
+
+.halo__twig {
+  opacity: 0.68;
+}
+
+.halo__hatch {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease-out);
+}
+
+.halo__fan {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.halo__fan.is-dim {
+  opacity: 0.12;
+}
+
+.halo__fan.is-focus .halo__branch {
+  stroke: var(--fan);
+}
+
+.halo__fan.is-focus .halo__hatch {
+  opacity: 0;
+}
+
+.halo__sparks {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.halo__sparks.is-dim {
+  opacity: 0.12;
+}
+
+/* Variant: Vortex */
+
+.vortex__backdrop {
+  pointer-events: none;
+}
+
+.vortex__halo line {
+  stroke: var(--ink);
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.vortex__strand {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fan, var(--ink)) 58%, var(--ink));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.72;
+  transition: stroke 180ms var(--ease-out);
+}
+
+.vortex__strand--core {
+  opacity: 0.94;
+}
+
+.vortex__bridge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fan, var(--ink)) 58%, var(--ink));
+  stroke-linecap: round;
+  opacity: 0.68;
+  transition:
+    opacity 200ms var(--ease-out),
+    stroke 180ms var(--ease-out);
+}
+
+.vortex__bridge.is-dim {
+  opacity: 0.12;
+}
+
+.vortex__bridge.is-focus {
+  stroke: var(--fan);
+  opacity: 0.95;
+}
+
+.vortex__fan {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.vortex__fan.is-dim {
+  opacity: 0.12;
+}
+
+.vortex__fan.is-focus .vortex__strand {
+  stroke: var(--fan);
+  opacity: 1;
+}
+
+.vortex__sparks {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.vortex__sparks.is-dim {
+  opacity: 0.12;
+}
+
+/* Variant: Wreath */
+
+.wreath__backdrop {
+  pointer-events: none;
+}
+
+.wreath__halo line {
+  stroke: var(--ink);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.wreath__orbit {
+  fill: none;
+  stroke: var(--ink);
+  stroke-opacity: 0.22;
+  stroke-width: 1;
+  stroke-dasharray: 2 7;
+}
+
+.wreath__path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fan, var(--ink)) 58%, var(--ink));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 180ms var(--ease-out);
+}
+
+.wreath__feed {
+  opacity: 0.82;
+}
+
+.wreath__twig {
+  opacity: 0.55;
+}
+
+.wreath__arc {
+  opacity: 0.94;
+}
+
+.wreath__spoke {
+  opacity: 0.9;
+}
+
+.wreath__feeds,
+.wreath__arcs,
+.wreath__spokes {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.wreath__feeds.is-dim,
+.wreath__arcs.is-dim,
+.wreath__spokes.is-dim {
+  opacity: 0.12;
+}
+
+.wreath__feeds.is-focus .wreath__path,
+.wreath__arcs.is-focus .wreath__path,
+.wreath__spokes.is-focus .wreath__path {
+  stroke: var(--fan);
+}
+
+.wreath__sparks {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.wreath__sparks.is-dim {
+  opacity: 0.12;
+}
+
+/* Variant: Mandala */
+
+.mandala__backdrop {
+  pointer-events: none;
+}
+
+.mandala__halo line {
+  stroke: var(--ink);
+  stroke-opacity: 0.4;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.mandala__orbit {
+  fill: none;
+  stroke: var(--ink);
+  stroke-opacity: 0.2;
+  stroke-width: 1;
+  stroke-dasharray: 2 8;
+}
+
+.mandala__path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fan, var(--ink)) 58%, var(--ink));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 180ms var(--ease-out);
+}
+
+.mandala__feed {
+  opacity: 0.84;
+}
+
+.mandala__bridge {
+  opacity: 0.9;
+}
+
+.mandala__arc {
+  opacity: 0.92;
+}
+
+.mandala__group {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.mandala__group.is-dim {
+  opacity: 0.12;
+}
+
+.mandala__group.is-focus .mandala__path {
+  stroke: var(--fan);
+}
+
+.mandala__sparks {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.mandala__sparks.is-dim {
+  opacity: 0.12;
+}
+
+/* Compact / gallery card preview */
+
+.confluence--compact {
+  min-height: 0;
+}
+
+.confluence--compact .confluence__canvas {
+  padding: 4px;
+}
+
+.confluence--compact .confluence__svg {
+  max-height: none;
+}
+
+@media (max-width: 680px) {
+  .confluence__legend {
+    order: 3;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confluence__source,
+  .confluence__toggle,
+  .weave__fan,
+  .weave__sparks,
+  .weave__strand,
+  .weave__rope-filament,
+  .halo__fan,
+  .halo__sparks,
+  .halo__branch,
+  .halo__hatch,
+  .vortex__fan,
+  .vortex__sparks,
+  .vortex__strand,
+  .vortex__bridge,
+  .wreath__feeds,
+  .wreath__arcs,
+  .wreath__spokes,
+  .wreath__sparks,
+  .wreath__path,
+  .mandala__group,
+  .mandala__sparks,
+  .mandala__path {
+    transition: none;
+  }
+}
