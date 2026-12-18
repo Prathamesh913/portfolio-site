@@ -6,6 +6,8 @@ import { GoToTop, ScrollProgress, SiteHeader } from "./SiteHeader";
 import { books, photos, youtubeChannel, youtubeVideos } from "../data/outsideOfWork";
 import { SkeletonUntilView } from "../lib/skullet";
 import { translate, useLang } from "../lib/i18n";
+import "../styles/outside.css";
+import "../styles/case-study.css";
 
 function PhotosBlock() {
   const lang = useLang();

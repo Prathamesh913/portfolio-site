@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { BuildProject } from "../data/types";
 import { GoToTop, ScrollProgress, SiteHeader } from "./SiteHeader";
 import { localizedStatus, translate, useLang } from "../lib/i18n";
+import "../styles/case-study.css";
 
 /**
  * Detail view for Playground (build) projects, reached at #/work/<slug> —

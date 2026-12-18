@@ -1,0 +1,121 @@
+/* Case-study pages — same system, wider and image-led */
+.cs .section-frame { width: min(calc(100% - var(--gutter) * 2), var(--content-wide)); }
+
+.cs-page .site-header { width: min(calc(100% - var(--gutter) * 2), var(--content-wide)); }
+.cs-page .site-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.cs-header { padding: 3rem 0 2rem; }
+.cs-kicker { margin: 0; font-family: var(--font); font-size: 0.78rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.1em; }
+.cs-header h1 { margin: 0.75rem 0 0; font-family: var(--font); font-weight: 700; font-size: clamp(1.6rem, 4vw, 2.4rem); letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; overflow-wrap: break-word; }
+/* Programmatic route-change focus only (h1 is never in tab order), so no ring. */
+.cs-header h1:focus { outline: none; }
+.cs-section:focus { outline: none; }
+.cs-meta { margin: 0.5rem 0 0; font-family: var(--font); font-size: 0.82rem; color: var(--info); }
+.cs-summary { margin: 1rem 0 0; font-size: 1rem; color: var(--ink-soft); max-width: 44rem; }
+.cs-facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem 2rem; margin: 1.75rem 0 0; padding: 1.25rem 0 0; border-top: 1px solid var(--border); max-width: 56rem; }
+.cs-facts div { margin: 0; }
+.cs-facts dt { font-family: var(--font); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.cs-facts dd { margin: 0.3rem 0 0; font-size: 0.86rem; color: var(--ink-soft); }
+
+.cs-section { padding-bottom: 2rem; }
+.cs-section h2, .cs-galleries > h2 {
+  margin: 0; padding-top: 1.75rem; border-top: 1px solid var(--border);
+  font-family: var(--font); font-size: 0.85rem; font-weight: 700; color: var(--primary);
+  text-transform: uppercase; letter-spacing: 0.1em;
+}
+.cs-section p, .cs-galleries-intro { margin: 1rem 0 0; font-size: 0.92rem; color: var(--ink-soft); max-width: 46rem; }
+.cs-section ul { margin: 0.75rem 0 0; padding-left: 1.25rem; }
+.cs-section li { margin: 0.5rem 0 0; font-size: 0.92rem; color: var(--ink-soft); max-width: 44rem; }
+
+.cs-galleries { padding-bottom: 2rem; }
+.cs-galleries-intro { color: var(--muted) !important; font-size: 0.86rem !important; }
+.cs-gallery { margin-top: 2.5rem; }
+.cs-gallery h3 { margin: 0; font-family: var(--font); font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; }
+.cs-gallery-intro { margin: 0.5rem 0 0; font-size: 0.88rem; color: var(--muted); max-width: 46rem; }
+.cs-screens {
+  display: flex; gap: 1.5rem; margin-top: 1.25rem; padding: 0.25rem;
+  overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 0.75rem;
+}
+.cs-screens:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--radius); }
+.cs-screen { flex: 0 0 15rem; margin: 0; scroll-snap-align: start; min-width: 0; }
+.cs-screens--landscape .cs-screen { flex-basis: clamp(16rem, 60vw, 26rem); }
+.cs-screens--portrait .cs-screen { flex-basis: 15rem; }
+.cs-screen__btn {
+  appearance: none; display: block; width: 100%; padding: 0; cursor: zoom-in;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel);
+  overflow: hidden; transition: border-color 150ms ease, transform 150ms ease;
+}
+.cs-screen__btn:hover { border-color: var(--primary); transform: translateY(-2px); }
+.cs-screen__btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.cs-screen img { width: 100%; height: auto; display: block; }
+.cs-screen figcaption { margin-top: 0.6rem; font-size: 0.8rem; color: var(--muted); line-height: 1.6; overflow-wrap: break-word; }
+.cs-screen-name { display: block; margin-bottom: 0.2rem; font-family: var(--font); font-size: 0.76rem; font-weight: 700; color: var(--ink-soft); overflow-wrap: break-word; }
+.cs-omitted { margin-top: 2.5rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); }
+.cs-omitted p { margin: 0; font-size: 0.86rem; color: var(--ink-soft); }
+.cs-omitted ul { margin: 0.75rem 0 0; padding-left: 1.25rem; }
+.cs-omitted li { margin: 0.5rem 0 0; font-size: 0.84rem; color: var(--muted); }
+
+
+/* Prev/next related-project navigation */
+.cs-related {
+  display: flex; justify-content: space-between; gap: 2rem;
+  margin-top: 1rem; padding-top: 1.5rem; border-top: 1px solid var(--border);
+}
+.cs-related a { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; padding: 0.5rem 0; justify-content: center; transition: color 150ms ease; }
+.cs-related a:last-child { align-items: flex-end; text-align: right; }
+.cs-related__dir { font-family: var(--font); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.cs-related__title { font-family: var(--font); font-size: 0.95rem; font-weight: 700; color: var(--ink); overflow-wrap: break-word; }
+.cs-related a:hover .cs-related__title { color: var(--primary); }
+
+@media (max-width: 600px) {
+  .cs-facts { grid-template-columns: 1fr; }
+  .cs-screens--portrait .cs-screen { flex-basis: 12rem; }
+  .cs-screens--landscape .cs-screen { flex-basis: min(20rem, 82%); }
+  .cs-screens { gap: 1rem; }
+}
+
+@media (max-width: 480px) {
+  .cs-related { gap: 1rem; }
+  .cs-related__title { font-size: 0.85rem; }
+}
+
+.cs-status { margin: 0.6rem 0 0; }
+.cs-status-note {
+  margin: 0.9rem 0 0; max-width: 44rem;
+  font-size: 0.85rem; line-height: 1.6; color: var(--ink-soft);
+}
+
+.cs-extlinks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.1rem 0 0; }
+.cs-extlink {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border); border-radius: 7px;
+  background: transparent; color: var(--ink-soft);
+  font-family: var(--font); font-size: 0.74rem; font-weight: 700; text-decoration: none;
+  transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease, background var(--dur-fast) ease, transform 120ms ease;
+}
+.cs-extlink:hover { color: var(--primary); border-color: var(--primary); }
+.cs-extlink:active { transform: scale(0.97); }
+.cs-extlink--primary { background: var(--primary); border-color: var(--primary); color: var(--bg); }
+.cs-extlink--primary:hover { background: var(--primary-deep); border-color: var(--primary-deep); color: var(--bg); }
+
+/* Mobile — card strips stay strips. The earlier "no sideways scrolling"
+   decision (stack every strip under 600px) was reversed: a phone scrolling
+   through 11 full-width cards is exactly the long vertical scroll this site
+   doesn't want. Strips keep their desktop idiom — flex + x snap + a peeking
+   next card as the swipe affordance — and add overscroll containment so a
+   sideways swipe never drags the page.
+   Kept stacked on purpose: case-study screens (full width aids reading). */
+@media (max-width: 600px) {
+  .cs-screens {
+    flex-direction: column;
+    overflow: visible;
+  }
+  .cs-screens .cs-screen {
+    flex: none;
+    width: 100%;
+  }
+  .cs-screens--portrait .cs-screen {
+    max-width: 18rem;
+    margin-inline: auto;
+  }
+}

@@ -16,6 +16,7 @@ import { translate, useLang, type Lang } from "../lib/i18n";
 import { effectiveReducedMotion } from "../lib/preferences";
 import { localizedSystem } from "../data/localized/misc";
 import { SiteHeader } from "./SiteHeader";
+import "../styles/system.css";
 
 const ALL_TOKENS = [
   "--bg",

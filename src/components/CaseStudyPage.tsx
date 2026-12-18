@@ -5,6 +5,7 @@ import { ImageLightbox, useImageLightbox } from "./ImageLightbox";
 import { GoToTop, ScrollProgress, SiteHeader } from "./SiteHeader";
 import { localizedStatus, translate, useLang } from "../lib/i18n";
 import { buildSrcSet, SCREEN_VARIANTS } from "../lib/responsive";
+import "../styles/case-study.css";
 
 function getRelated(slug: string): { prev?: CaseStudy; next?: CaseStudy } {
   const i = CASE_ORDER.indexOf(slug);
