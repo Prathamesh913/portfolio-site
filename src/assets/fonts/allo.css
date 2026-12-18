@@ -1,0 +1,10 @@
+/* Allo 1.1.0 (SIL Open Font License 1.1) — subsetted variable face.
+ * Only the normal style is used; the nine obliques and the unused ROND axis
+ * (pinned at its default 50) are dropped. Regenerate with scripts/subset-font.py. */
+@font-face {
+  font-family: "Allo";
+  src: url("./AlloVariable-subset.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
