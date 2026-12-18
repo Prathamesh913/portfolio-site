@@ -17,24 +17,6 @@ export type ContentBlock =
   | { kind: "quote"; body: string; attribution?: string }
   | { kind: "workflow"; heading: string; steps: string[] };
 
-export type DesignProject = {
-  slug: string;
-  title: string;
-  subtitle: string;
-  year: string;
-  category: string;
-  description: string;
-  role: string;
-  scope: string[];
-  tools: string[];
-  timeline: string;
-  cover: MediaAsset;
-  gallery: MediaAsset[];
-  content: ContentBlock[];
-  featured?: boolean;
-  isPlaceholder: boolean;
-};
-
 export type BuildStatus = "exploring" | "in progress" | "shipped" | "paused" | "active beta" | "live";
 
 export type BuildProject = {
@@ -59,21 +41,6 @@ export type BuildProject = {
   liveUrl?: string;
   repositoryUrl?: string;
   marketplaceUrl?: string;
-  isPlaceholder: boolean;
-};
-
-export type ExploreType = "interface" | "system" | "experiment" | "concept" | "prototype";
-
-export type ExploreItem = {
-  slug: string;
-  title: string;
-  type: ExploreType;
-  media: MediaAsset;
-  description: string;
-  date: string;
-  tags: string[];
-  url?: string;
-  specimenId?: string;
   isPlaceholder: boolean;
 };
 

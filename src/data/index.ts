@@ -1,6 +1,4 @@
 export { buildProjects } from "./buildProjects";
-export { designProjects } from "./designProjects";
-export { exploreItems } from "./exploreItems";
 export { blogPosts, blogSeries } from "./blogs";
 export { galleryItems } from "./gallery";
 export type { GalleryItem, GalleryImage } from "./gallery";
@@ -24,9 +22,6 @@ export type {
   BuildProject,
   BuildStatus,
   ContentBlock,
-  DesignProject,
-  ExploreItem,
-  ExploreType,
   MediaAsset,
   MediaKind,
 } from "./types";
