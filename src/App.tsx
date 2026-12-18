@@ -1,20 +1,16 @@
-import { useCallback, useEffect, useState, useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, useRef } from "react";
 import { bind } from "cuelume";
 import { blogPosts, blogSeries, buildProjects, galleryItems, socialLinks } from "./data";
 import type { BlogPost, GalleryItem } from "./data";
 import { allCaseStudies, CASE_ORDER } from "./data/caseStudies";
 import type { CaseStudy } from "./data/caseStudies";
-import { CaseStudyPage } from "./components/CaseStudyPage";
-import { BuildProjectPage } from "./components/BuildProjectPage";
 import { CurrentlySection } from "./components/CurrentlySection";
 import { ExperienceSection } from "./components/ExperienceSection";
 import { InitialLoader } from "./components/InitialLoader";
 import { GithubActivity } from "./components/GithubActivity";
 import { HireForm } from "./components/HireForm";
 import { ImageLightbox, useImageLightbox } from "./components/ImageLightbox";
-import { OutsideOfWorkPage } from "./components/OutsideOfWork";
 import { SkillsSection } from "./components/SkillsSection";
-import { SystemPage } from "./components/SystemPage";
 import { ToolkitSection } from "./components/ToolkitSection";
 import { SocialIcon } from "./components/SkillIcons";
 import { GoToTop, ScrollProgress, SiteHeader } from "./components/SiteHeader";
@@ -33,6 +29,22 @@ import {
 } from "./data/localized";
 
 const GITHUB_URL = "https://github.com/Prathamesh913";
+
+// Route-level code splitting: the home page ships immediately, while subpage
+// components (and their CSS) load on demand.
+const CaseStudyPage = lazy(() =>
+  import("./components/CaseStudyPage").then((m) => ({ default: m.CaseStudyPage }))
+);
+const BuildProjectPage = lazy(() =>
+  import("./components/BuildProjectPage").then((m) => ({ default: m.BuildProjectPage }))
+);
+const OutsideOfWorkPage = lazy(() =>
+  import("./components/OutsideOfWork").then((m) => ({ default: m.OutsideOfWorkPage }))
+);
+const SystemPage = lazy(() =>
+  import("./components/SystemPage").then((m) => ({ default: m.SystemPage }))
+);
+const routeFallback = <div className="route-fallback" aria-busy="true" />;
 
 /** Fade-and-rise a section the first time it scrolls into view. */
 function useReveal<T extends Element>() {
@@ -297,6 +309,7 @@ function App() {
       // Only subpages reset scroll; in-page anchors (#work, #cs-overview)
       // keep the reader where they are.
       if (slug || outside || system) window.scrollTo(0, 0);
+
     };
     window.addEventListener("hashchange", onRouteChange);
     window.addEventListener("popstate", onRouteChange);
@@ -344,7 +357,9 @@ function App() {
     return (
       <>
         {booted && <InitialLoader onDone={handleBootDone} />}
-        <SystemPage />
+        <Suspense fallback={routeFallback}>
+          <SystemPage />
+        </Suspense>
       </>
     );
   }
@@ -353,7 +368,9 @@ function App() {
     return (
       <>
         {booted && <InitialLoader onDone={handleBootDone} />}
-        <OutsideOfWorkPage />
+        <Suspense fallback={routeFallback}>
+          <OutsideOfWorkPage />
+        </Suspense>
       </>
     );
   }
@@ -362,7 +379,9 @@ function App() {
     return (
       <>
         {booted && <InitialLoader onDone={handleBootDone} />}
-        <CaseStudyPage key={`${caseSlug}-${lang}`} data={localizeCaseStudy(lang, caseStudies[caseSlug])} />
+        <Suspense fallback={routeFallback}>
+          <CaseStudyPage key={`${caseSlug}-${lang}`} data={localizeCaseStudy(lang, caseStudies[caseSlug])} />
+        </Suspense>
       </>
     );
   }
@@ -371,7 +390,9 @@ function App() {
     return (
       <>
         {booted && <InitialLoader onDone={handleBootDone} />}
-        <BuildProjectPage key={caseSlug} project={buildProjectsBySlug[caseSlug]} />
+        <Suspense fallback={routeFallback}>
+          <BuildProjectPage key={caseSlug} project={buildProjectsBySlug[caseSlug]} />
+        </Suspense>
       </>
     );
   }
