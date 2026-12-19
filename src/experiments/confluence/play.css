@@ -183,7 +183,7 @@
 
 .confluence-wheel__hint {
   position: absolute;
-  bottom: 16px;
+  top: calc(50% + 11px);
   left: 50%;
   color: var(--muted);
   font-size: 0.58rem;
@@ -283,7 +283,7 @@
 }
 
 .tok-tag {
-  color: var(--accent-primary);
+  color: var(--primary);
 }
 
 @media (max-width: 800px) {

@@ -86,7 +86,7 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.6rem;
   line-height: 1.1;
-  opacity: 0.68;
+  color: var(--ink-soft);
   white-space: nowrap;
 }
 

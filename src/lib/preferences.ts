@@ -78,12 +78,12 @@ export function applyTextSizePref(pref: TextSizePref): void {
 
 export function getBackdropPref(): BackdropPref {
   const value = readStorage(BACKDROP_KEY);
-  return value === "calm" || value === "full" ? value : "off";
+  return value === "full" || value === "off" ? value : "calm";
 }
 
 export function applyBackdropPref(pref: BackdropPref): void {
   document.documentElement.dataset.backdrop = pref;
-  writeStorage(BACKDROP_KEY, pref === "off" ? null : pref);
+  writeStorage(BACKDROP_KEY, pref === "calm" ? null : pref);
   window.dispatchEvent(new CustomEvent("backdrop-pref-changed"));
 }
 

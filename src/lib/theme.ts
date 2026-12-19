@@ -69,8 +69,12 @@ export function applyTheme(
     const root = document.documentElement;
     const reveal = opts?.revealFrom;
     if (reveal) {
-      root.style.setProperty("--vt-x", `${reveal.x}px`);
-      root.style.setProperty("--vt-y", `${reveal.y}px`);
+      // Percentages, not px: clip-path lengths on view-transition pseudos can
+      // resolve against the snapshot box in a different unit than the viewport.
+      const width = window.innerWidth || 1;
+      const height = window.innerHeight || 1;
+      root.style.setProperty("--vt-x", `${(reveal.x / width) * 100}%`);
+      root.style.setProperty("--vt-y", `${(reveal.y / height) * 100}%`);
       root.classList.add("vt-circular");
     }
     const transition = vt.call(document, swap);
@@ -96,7 +100,7 @@ export function applyTheme(
   try {
     document
       .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "light" ? "#f8f8f8" : "#000000");
+      ?.setAttribute("content", theme === "light" ? "#ffffff" : "#000000");
   } catch {
     // Non-critical chrome hint; the page theme still applies.
   }

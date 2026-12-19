@@ -50,6 +50,25 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
+// Phones and small tablets: the 900-wide stage leaves big side margins around
+// the artwork, so a tighter viewBox lets it fill more of the screen.
+function useNarrowViewport(): boolean {
+  const [narrow, setNarrow] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.matchMedia("(max-width: 800px)").matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mql = window.matchMedia("(max-width: 800px)");
+    const onChange = () => setNarrow(mql.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
+  return narrow;
+}
+
 /**
  * Multi-variant animated root-to-knot visualization where four source streams
  * unite into one neon-lit central woven knot.
@@ -96,6 +115,7 @@ export function Confluence({
   );
 
   const reducedMotion = usePrefersReducedMotion();
+  const narrowViewport = useNarrowViewport();
   const [paused, setPaused] = useState(false);
   const [phase, setPhase] = useState(
     reducedMotion ? "Held · still" : engine.initialPhase,
@@ -192,7 +212,7 @@ export function Confluence({
         <svg
           ref={svgRef}
           className="confluence__svg"
-          viewBox="0 0 900 580"
+          viewBox={narrowViewport ? "105 0 690 580" : "0 0 900 580"}
           preserveAspectRatio="xMidYMid meet"
           role="img"
           aria-label={ariaLabel}

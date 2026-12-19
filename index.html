@@ -54,14 +54,14 @@
         var textSize = localStorage.getItem("portfolio-text-size");
         if (textSize === "112" || textSize === "125") root.dataset.textSize = textSize;
         var backdropPref = localStorage.getItem("portfolio-backdrop");
-        root.dataset.backdrop = backdropPref === "calm" || backdropPref === "full" ? backdropPref : "off";
+        root.dataset.backdrop = backdropPref === "full" || backdropPref === "off" ? backdropPref : "calm";
         if (localStorage.getItem("portfolio-contrast") === "high") root.dataset.contrast = "high";
         if (localStorage.getItem("portfolio-links") === "underline") root.dataset.links = "underline";
         if (localStorage.getItem("portfolio-focus") === "strong") root.dataset.focus = "strong";
         // Keep the OS chrome (status bar / toolbar) the same as the page
         // background — never the brand accent.
         var m = document.querySelector('meta[name="theme-color"]');
-        if (m) m.content = t === "light" ? "#f8f8f8" : "#000000";
+        if (m) m.content = t === "light" ? "#ffffff" : "#000000";
       } catch (e) {}
     </script>
     <!-- Gradient sphere favicon matching the site's orange-to-blue palette. -->
