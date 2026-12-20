@@ -19,6 +19,7 @@ export type RecentEpisode = {
   episodeTitle?: string;
   season?: number;
   episode?: number;
+  plays?: number;
   watchedAt: string;
   poster?: string;
   traktUrl?: string;

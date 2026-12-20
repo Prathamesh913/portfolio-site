@@ -45,44 +45,54 @@ function YouTubeBlock() {
       </div>
       <p className="oow-block__note">{translate(lang, "oow.note")}</p>
       <SkeletonUntilView id="oow-youtube" label={translate(lang, "oow.loadingVideos")}>
-      <div className="oow-videos">
-        {youtubeVideos.map((video) => (
-          <a
-            className="oow-video"
-            key={video.id}
-            href={video.url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <span className="oow-video__media">
-              <img
-                src={video.thumbnail}
-                alt=""
-                width={video.w}
-                height={video.h}
-                loading="lazy"
-                decoding="async"
-              />
-              <span className="oow-video__kind">{video.kind === "short" ? translate(lang, "oow.short") : translate(lang, "oow.video")}</span>
-            </span>
-            <span className="oow-video__body">
-              {video.title ? (
-                <span className="oow-video__title">{video.title}</span>
-              ) : (
-                <span className="oow-video__title oow-video__title--short">{translate(lang, "oow.short")}</span>
-              )}
-              {video.tags && (
-                <span className="oow-video__tags">
-                  {video.tags.slice(0, 4).map((tag) => (
-                    <span key={tag}>#{tag}</span>
-                  ))}
-                </span>
-              )}
-            </span>
-            <span className="sr-only">{translate(lang, "card.openTab")}</span>
-          </a>
-        ))}
-      </div>
+        <div
+          className="oow-reel"
+          role="list"
+          tabIndex={0}
+          aria-label={`${youtubeChannel.name}`}
+        >
+          <div className="oow-reel__row">
+            {youtubeVideos.map((video) => {
+              const isVideo = video.kind === "video";
+              return (
+                <a
+                  className={`oow-reel__card oow-reel__card--${video.kind}`}
+                  key={video.id}
+                  role="listitem"
+                  href={video.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-cuelume-tap
+                >
+                  <img
+                    src={video.thumbnail}
+                    alt=""
+                    width={video.w}
+                    height={video.h}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span className="oow-reel__kind">
+                    {isVideo ? translate(lang, "oow.video") : translate(lang, "oow.short")}
+                  </span>
+                  <span className="oow-reel__play" aria-hidden="true" />
+                  <span className="oow-reel__cap">
+                    {video.title ? (
+                      <span className="oow-reel__title">{video.title}</span>
+                    ) : video.tags ? (
+                      <span className="oow-reel__tags">
+                        {video.tags.slice(0, 3).map((tag) => `#${tag}`).join(" ")}
+                      </span>
+                    ) : (
+                      <span className="oow-reel__title">{translate(lang, "oow.short")}</span>
+                    )}
+                  </span>
+                  <span className="sr-only">{translate(lang, "card.openTab")}</span>
+                </a>
+              );
+            })}
+          </div>
+        </div>
       </SkeletonUntilView>
     </section>
   );

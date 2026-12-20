@@ -100,7 +100,7 @@ export function applyTheme(
   try {
     document
       .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "light" ? "#ffffff" : "#000000");
+      ?.setAttribute("content", theme === "light" ? "#ffffff" : "#080808");
   } catch {
     // Non-critical chrome hint; the page theme still applies.
   }

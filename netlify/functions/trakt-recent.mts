@@ -37,6 +37,17 @@ type TraktHistoryEntry = {
   show?: TraktShow;
 };
 
+type TraktWatchedMovie = {
+  last_watched_at?: string;
+  movie?: TraktMovie;
+};
+
+type TraktWatchedShow = {
+  plays?: number;
+  last_watched_at?: string;
+  show?: TraktShow;
+};
+
 type RecentMovie = {
   type: "movie";
   title: string;
@@ -52,6 +63,7 @@ type RecentEpisode = {
   episodeTitle?: string;
   season?: number;
   episode?: number;
+  plays?: number;
   watchedAt: string;
   poster?: string;
   traktUrl?: string;
@@ -60,7 +72,7 @@ type RecentEpisode = {
 type RecentItem = RecentMovie | RecentEpisode;
 
 const TIMEOUT = 8_000;
-const DEFAULT_LIMIT = 8;
+const DEFAULT_LIMIT = 100;
 const IMAGE_PATH = "/.netlify/functions/trakt-image";
 
 let lastGood: { items: RecentItem[]; profileUrl?: string; updatedAt: string } | null = null;
@@ -68,7 +80,7 @@ let lastGood: { items: RecentItem[]; profileUrl?: string; updatedAt: string } | 
 function historyLimit(): number {
   const raw = Number(process.env.TRAKT_HISTORY_LIMIT);
   if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_LIMIT;
-  return Math.min(24, Math.floor(raw));
+  return Math.min(100, Math.floor(raw));
 }
 
 function absoluteImage(path?: string): string | undefined {
@@ -173,6 +185,74 @@ function normalize(entries: TraktHistoryEntry[]): RecentItem[] {
   return items;
 }
 
+function showPosterPath(show?: TraktShow): string | undefined {
+  const direct = show?.images?.poster?.[0];
+  if (direct) return direct;
+  const id = show?.ids?.trakt;
+  if (typeof id === "number" && Number.isInteger(id) && id > 0) {
+    return `https://media.trakt.tv/shows/${id}/medium/poster.webp`;
+  }
+  return undefined;
+}
+
+function normalizeWatchedExtras(
+  movies: TraktWatchedMovie[],
+  shows: TraktWatchedShow[],
+  existing: RecentItem[]
+): RecentItem[] {
+  const seenMovies = new Set<string>();
+  const seenShows = new Set<string>();
+  for (const item of existing) {
+    if (item.type === "movie") seenMovies.add(item.title.trim().toLowerCase());
+    else seenShows.add(item.showTitle.trim().toLowerCase());
+  }
+
+  const extras: RecentItem[] = [];
+  for (const entry of movies) {
+    const title = entry.movie?.title;
+    if (!title || !entry.last_watched_at) continue;
+    const key = title.trim().toLowerCase();
+    if (seenMovies.has(key)) continue;
+    seenMovies.add(key);
+    const slug = entry.movie?.ids?.slug;
+    extras.push({
+      type: "movie",
+      title,
+      year: entry.movie?.year,
+      watchedAt: entry.last_watched_at,
+      poster: proxiedPoster(entry.movie?.images?.poster?.[0]),
+      traktUrl: slug ? `https://trakt.tv/movies/${slug}` : undefined,
+    });
+  }
+  for (const entry of shows) {
+    const title = entry.show?.title;
+    if (!title || !entry.last_watched_at) continue;
+    const key = title.trim().toLowerCase();
+    if (seenShows.has(key)) continue;
+    seenShows.add(key);
+    const slug = entry.show?.ids?.slug;
+    extras.push({
+      type: "episode",
+      showTitle: title,
+      plays: typeof entry.plays === "number" && entry.plays > 0 ? entry.plays : undefined,
+      watchedAt: entry.last_watched_at,
+      poster: proxiedPoster(showPosterPath(entry.show)),
+      traktUrl: slug ? `https://trakt.tv/shows/${slug}` : undefined,
+    });
+  }
+  return extras;
+}
+
+async function fetchJson<T>(url: string, headers: Record<string, string>): Promise<T | null> {
+  try {
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT) });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchHistory(
   limit: number
 ): Promise<{ items: RecentItem[]; ok: boolean; reauth: boolean }> {
@@ -181,17 +261,18 @@ async function fetchHistory(
   const username = process.env.TRAKT_USERNAME;
   const userPath = token ? "me" : username ? encodeURIComponent(username) : "me";
   if (!clientId && !token) return { items: [], ok: false, reauth };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "trakt-api-version": "2",
+    "trakt-api-key": clientId ?? "",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    "User-Agent": "portfolio-currently/1.0",
+  };
   try {
     const res = await fetch(
       `https://api.trakt.tv/users/${userPath}/history?limit=${limit}&extended=full,images`,
       {
-        headers: {
-          "Content-Type": "application/json",
-          "trakt-api-version": "2",
-          "trakt-api-key": clientId,
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          "User-Agent": "portfolio-currently/1.0",
-        },
+        headers,
         signal: AbortSignal.timeout(TIMEOUT),
       }
     );
@@ -200,7 +281,27 @@ async function fetchHistory(
       return { items: [], ok: false, reauth: reauth || expired };
     }
     const entries = (await res.json()) as TraktHistoryEntry[];
-    return { items: normalize(entries), ok: true, reauth };
+    const items = normalize(entries);
+
+    if (items.length < limit) {
+      const [movies, shows] = await Promise.all([
+        fetchJson<TraktWatchedMovie[]>(
+          `https://api.trakt.tv/users/${userPath}/watched/movies?extended=full,images`,
+          headers
+        ),
+        fetchJson<TraktWatchedShow[]>(
+          `https://api.trakt.tv/users/${userPath}/watched/shows?extended=full,images`,
+          headers
+        ),
+      ]);
+      const extras = normalizeWatchedExtras(movies ?? [], shows ?? [], items);
+      if (extras.length > 0) {
+        items.push(...extras);
+        items.sort((a, b) => Date.parse(b.watchedAt) - Date.parse(a.watchedAt));
+      }
+    }
+
+    return { items: items.slice(0, limit), ok: true, reauth };
   } catch {
     return { items: [], ok: false, reauth };
   }
