@@ -106,6 +106,8 @@ function render(route) {
   return html;
 }
 
+const ogIfExists = (path) => (existsSync(join(dist, "." + path)) ? path : "");
+
 const author = { "@id": PERSON_ID };
 const routes = [
   {
@@ -114,6 +116,10 @@ const routes = [
     h1: "Outside of Work",
     desc: "Books, films, photography, and things Prathamesh Jadhav watches, reads, photographs, and makes outside of design work.",
     type: "website",
+    image: ogIfExists("/og/page-outside.png"),
+    imageWidth: 2400,
+    imageHeight: 1260,
+    imageAlt: "Outside of Work — Prathamesh Jadhav",
     schema: {
       "@type": "WebPage",
       name: "Outside of Work",
@@ -129,6 +135,10 @@ const routes = [
     h1: "Things to play with",
     desc: "Interactive components from Prathamesh Jadhav. Play with one, then copy its source into your own app.",
     type: "website",
+    image: ogIfExists("/og/page-experiments.png"),
+    imageWidth: 2400,
+    imageHeight: 1260,
+    imageAlt: "Experiments — Component studies by Prathamesh Jadhav",
     schema: {
       "@type": "WebPage",
       name: "Experiments",
@@ -144,6 +154,10 @@ const routes = [
     h1: "Confluence",
     desc: "Four roots draw inward and lock into one knot. Play with the wheel, then copy Confluence.tsx.",
     type: "website",
+    image: ogIfExists("/og/exp-confluence.png"),
+    imageWidth: 2400,
+    imageHeight: 1260,
+    imageAlt: "Confluence — Experiments | Prathamesh Jadhav",
     schema: {
       "@type": "WebPage",
       name: "Confluence",
@@ -159,6 +173,10 @@ const routes = [
     h1: "Bookshelf",
     desc: "Fanned book-cover stack paired with a height-locked index and filterable Kindle highlights.",
     type: "website",
+    image: ogIfExists("/og/exp-bookshelf.png"),
+    imageWidth: 2400,
+    imageHeight: 1260,
+    imageAlt: "Bookshelf — Experiments | Prathamesh Jadhav",
     schema: {
       "@type": "WebPage",
       name: "Bookshelf",
@@ -174,6 +192,10 @@ const routes = [
     h1: "The system behind this site",
     desc: "The live design system behind this portfolio — colour tokens, type scale, spacing, motion conventions, and components, read from the stylesheet at runtime.",
     type: "website",
+    image: ogIfExists("/og/page-system.png"),
+    imageWidth: 2400,
+    imageHeight: 1260,
+    imageAlt: "The system behind this site — Prathamesh Jadhav",
     schema: {
       "@type": "WebPage",
       name: "The system behind this site",
@@ -192,8 +214,8 @@ const routes = [
       desc,
       type: "article",
       image: c.image,
-      imageWidth: c.image ? 1200 : 0,
-      imageHeight: c.image ? 630 : 0,
+      imageWidth: c.image ? 2400 : 0,
+      imageHeight: c.image ? 1260 : 0,
       imageAlt: `${c.title} — ${c.company}`,
       schema: {
         "@type": "CreativeWork",
