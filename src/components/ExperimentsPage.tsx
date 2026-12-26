@@ -4,6 +4,7 @@ import { translate, useLang } from "../lib/i18n";
 import { Confluence } from "../experiments/confluence";
 import { ConfluencePlay } from "../experiments/confluence/play";
 import { UseCasesShowcase } from "../experiments/confluence/use-cases/UseCasesShowcase";
+import { BookshelfPlay, BookshelfPreview } from "../experiments/bookshelf";
 import "../experiments/experiments.css";
 
 const EXPERIMENTS = [
@@ -12,6 +13,12 @@ const EXPERIMENTS = [
     title: "Confluence",
     meta: "React · SVG",
     summary: "Braided and radial layouts where four streams converge into one core.",
+  },
+  {
+    slug: "bookshelf",
+    title: "Bookshelf",
+    meta: "React · CSS",
+    summary: "Fanned book-cover stack paired with a height-locked index and filterable Kindle highlights.",
   },
 ] as const;
 
@@ -46,6 +53,7 @@ export function ExperimentsPage({ slug }: { slug: string | null }) {
                 <UseCasesShowcase />
               </>
             ) : null}
+            {piece.slug === "bookshelf" ? <BookshelfPlay /> : null}
           </article>
         ) : (
           <>
@@ -73,6 +81,7 @@ export function ExperimentsPage({ slug }: { slug: string | null }) {
                           showPlate={false}
                         />
                       ) : null}
+                      {item.slug === "bookshelf" ? <BookshelfPreview /> : null}
                     </div>
                     <span className="coll-media__cta" aria-hidden="true">
                       Open <span className="coll-link__arrow">→</span>

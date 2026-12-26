@@ -154,6 +154,21 @@ const routes = [
     },
   },
   {
+    path: "/experiments/bookshelf",
+    title: "Bookshelf — Experiments | Prathamesh Jadhav",
+    h1: "Bookshelf",
+    desc: "Fanned book-cover stack paired with a height-locked index and filterable Kindle highlights.",
+    type: "website",
+    schema: {
+      "@type": "WebPage",
+      name: "Bookshelf",
+      description: "Fanned book-cover stack paired with a height-locked index and filterable Kindle highlights.",
+      url: `${SITE}/experiments/bookshelf`,
+      isPartOf: { "@id": `${SITE}/#website` },
+      author,
+    },
+  },
+  {
     path: "/system",
     title: "The System — Prathamesh Jadhav | Living Design Spec",
     h1: "The system behind this site",
