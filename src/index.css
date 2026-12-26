@@ -3573,8 +3573,6 @@ body.is-game-playing.is-game-cleared #contact .hire * {
 :root[data-motion-pref="reduced"] .polaroid__paper { transition: none; }
 :root[data-motion-pref="reduced"] .polaroid__media img { transition: none; }
 :root[data-motion-pref="reduced"] .oow-line__item:hover .polaroid, :root[data-motion-pref="reduced"] .oow-line__item:focus-within .polaroid { transform: rotate(var(--tilt, 0deg)); }
-:root[data-motion-pref="reduced"] .shelf-book:hover .shelf-book__cover { transform: rotate(var(--book-tilt, 0deg)); }
-:root[data-motion-pref="reduced"] .shelf-book:hover + .shelf-book, :root[data-motion-pref="reduced"] .shelf-book:has(+ .shelf-book:hover) { transform: none; }
 :root[data-motion-pref="reduced"] .github-card.is-in .github-flap { animation: none; }
 :root[data-motion-pref="reduced"] .github-svg rect.gh-cell:hover { transform: none; stroke: var(--primary); }
 :root[data-motion-pref="reduced"] .github-cursor { transition: none; }

@@ -8,6 +8,17 @@
 // `src` is the locally stored original-quality cover; `sourceUrl` is the
 // original Framer-hosted file the cover was downloaded from.
 
+export type HighlightInk = "yellow" | "pink" | "orange" | "green" | "blue" | "coral";
+
+export type BookHighlight = {
+  /** Highlighted passage text. */
+  text: string;
+  /** Optional page or chapter label (e.g. "p. 14"). */
+  page?: string;
+  /** Highlighter ink color; defaults to "yellow" when omitted. */
+  ink?: HighlightInk;
+};
+
 export type BookCover = {
   slug: string;
   title: string;
@@ -18,12 +29,16 @@ export type BookCover = {
   sourceUrl: string;
   w: number;
   h: number;
+  /** Optional reader highlights for this book. */
+  highlights?: BookHighlight[];
 };
+
+import { bookHighlights } from "./highlights";
 
 const cover = (slug: string) => `/media/outside-of-work/books/${slug}.webp`;
 const source = (id: string, ext = "jpg") => `https://framerusercontent.com/images/${id}.${ext}`;
 
-export const books: BookCover[] = [
+const bookCatalog: Omit<BookCover, "highlights">[] = [
   { slug: "mr-salary", title: "Mr Salary", author: "Sally Rooney", src: cover("mr-salary"), sourceUrl: source("2UG9cVKkp7fnBW4gQu7c1XXRyyg"), w: 625, h: 900 },
   { slug: "and-then-there-were-none", title: "And Then There Were None", author: "Agatha Christie", src: cover("and-then-there-were-none"), sourceUrl: source("r2IU0kT1CYizOHiJx2l32Lxp6pk"), w: 558, h: 900 },
   { slug: "never-lie", title: "Never Lie", author: "Freida McFadden", src: cover("never-lie"), sourceUrl: source("oIdRot99WacWMunAE6ROl1bXus", "jpeg"), w: 563, h: 900 },
@@ -40,3 +55,8 @@ export const books: BookCover[] = [
   { slug: "the-family-experiment", title: "The Family Experiment", author: "John Marrs", src: cover("the-family-experiment"), sourceUrl: source("bSCs55OCZyiyeKKy1vsvbjsync"), w: 585, h: 900 },
   { slug: "i-who-have-never-known-men", title: "I Who Have Never Known Men", author: "Jacqueline Harpman", src: cover("i-who-have-never-known-men"), sourceUrl: source("ljf4a7c8h3dcNayt0kSkat0LWtE"), w: 300, h: 400 },
 ];
+
+export const books: BookCover[] = bookCatalog.map((book) => ({
+  ...book,
+  highlights: bookHighlights[book.slug],
+}));
