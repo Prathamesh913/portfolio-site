@@ -88,5 +88,5 @@ export const outside = {
 export const socialLinks: { label: string; href: string; note: string }[] = [
   { label: "Twitter", href: "https://x.com/Prathamesh913", note: "X profile" },
   { label: "Linkedin", href: "https://www.linkedin.com/in/prathamesh-jadhav-45b20b191/", note: "LinkedIn profile" },
-  { label: "Resume", href: "#/work/service-checklists", note: "Service Checklists case study" },
+  { label: "Resume", href: "https://drive.google.com/file/d/1xSWD6mMWoaIl0KV_kRYhBxhm3BP2xR76/view?usp=drivesdk", note: "Resume on Google Drive" },
 ];

@@ -15,6 +15,8 @@
 .cs-facts div { margin: 0; }
 .cs-facts dt { font-family: var(--font); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .cs-facts dd { margin: 0.3rem 0 0; font-size: 0.86rem; color: var(--ink-soft); }
+.cs-facts dd.cs-facts__tags { display: flex; flex-wrap: wrap; gap: 0.38rem; margin-top: 0.45rem; }
+.cs-facts dd.cs-facts__tags .skills-tag { max-width: 100%; white-space: normal; }
 
 .cs-section { padding-bottom: 2rem; }
 .cs-section h2, .cs-galleries > h2 {

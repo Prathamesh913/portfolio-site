@@ -93,6 +93,7 @@ export function GithubActivity() {
   const [reloadKey, setReloadKey] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  const didAutoScrollRef = useRef(false);
   // Skullet swaps panes on reveal, remounting the scroller — a callback ref
   // keeps measuring the live element instead of the unmounted ghost.
   const setScrollRef = useCallback((el: HTMLDivElement | null) => {
@@ -106,6 +107,7 @@ export function GithubActivity() {
 
   useEffect(() => {
     let cancelled = false;
+    didAutoScrollRef.current = false;
     setLoading(true);
     setFailed(false);
     fetchGithubActivity().then((snapshot) => {
@@ -159,6 +161,18 @@ export function GithubActivity() {
     const height = LABEL_H + 7 * step - (step - cell);
     return { cell, step, width, height };
   }, [available, columns, naturalWidth]);
+
+  // On narrow viewports where the graph overflows horizontally, start scrolled
+  // to the right edge so the current/recent months are visible first instead
+  // of January. Guarded so manual horizontal scrolling is never overridden.
+  useEffect(() => {
+    if (!scrollEl || !data || didAutoScrollRef.current) return;
+    if (scrollEl.clientWidth <= 0) return;
+    const maxScroll = scrollEl.scrollWidth - scrollEl.clientWidth;
+    if (maxScroll <= 0) return;
+    scrollEl.scrollLeft = maxScroll;
+    didAutoScrollRef.current = true;
+  }, [scrollEl, data, available, layout.width]);
 
   const monthLabels = useMemo(() => {
     const labels: { x: number; text: string }[] = [];

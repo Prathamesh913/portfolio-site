@@ -130,9 +130,34 @@ export function CaseStudyPage({ data }: { data: CaseStudy }) {
           )}
           {hasFacts && (
             <dl className="cs-facts">
-              {data.role && <div><dt>{translate(lang, "exp.role")}</dt><dd>{data.role}</dd></div>}
-              {data.scope.length > 0 && <div><dt>{translate(lang, "exp.scope")}</dt><dd>{data.scope.join(" · ")}</dd></div>}
-              {data.platform && <div><dt>{translate(lang, "case.platform")}</dt><dd>{data.platform}</dd></div>}
+              {data.role && (
+                <div>
+                  <dt>{translate(lang, "exp.role")}</dt>
+                  <dd className="cs-facts__tags">
+                    <span className="skills-tag">{data.role}</span>
+                  </dd>
+                </div>
+              )}
+              {data.scope.length > 0 && (
+                <div>
+                  <dt>{translate(lang, "exp.scope")}</dt>
+                  <dd className="cs-facts__tags">
+                    {data.scope.map((item) => (
+                      <span className="skills-tag" key={item}>
+                        {item}
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              )}
+              {data.platform && (
+                <div>
+                  <dt>{translate(lang, "case.platform")}</dt>
+                  <dd className="cs-facts__tags">
+                    <span className="skills-tag">{data.platform}</span>
+                  </dd>
+                </div>
+              )}
             </dl>
           )}
         </header>
