@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { play } from "cuelume";
+import { play, start } from "../lib/portfolio-sound";
+import { playIfEnabled } from "../lib/sound";
 import { Preferences } from "./Preferences";
 import { ShortcutNotice } from "./CmdlineToast";
 import { translate, useLang } from "../lib/i18n";
@@ -86,6 +87,15 @@ export function ScrollProgress() {
 export function GoToTop() {
   const lang = useLang();
   const ref = useRef<HTMLButtonElement>(null);
+  const holdRef = useRef<ReturnType<typeof start> | null>(null);
+  const cleanupRef = useRef<(() => void) | null>(null);
+
+  const stopHold = () => {
+    cleanupRef.current?.();
+    cleanupRef.current = null;
+    holdRef.current?.release();
+    holdRef.current = null;
+  };
 
   useEffect(() => {
     let raf = 0;
@@ -109,8 +119,45 @@ export function GoToTop() {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       if (raf) cancelAnimationFrame(raf);
+      stopHold();
     };
   }, []);
+
+  const onClick = () => {
+    if (window.scrollY <= 1) return;
+    if (effectiveReducedMotion()) {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+
+    stopHold();
+    holdRef.current = start("hold", { effect: "whisper" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    let landed = false;
+    // Release `hold` and fire `signal · wide` on the exact same frame as the scroll lands.
+    const landThreshold = Math.min(120, window.innerHeight * 0.16);
+    const onScroll = () => {
+      if (!landed && window.scrollY <= landThreshold) {
+        landed = true;
+        playIfEnabled("signal", { variant: "wide" });
+        stopHold();
+      }
+    };
+    const onInterrupt = () => stopHold();
+    const timer = window.setTimeout(stopHold, 3000);
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", onInterrupt, { passive: true });
+    window.addEventListener("touchstart", onInterrupt, { passive: true });
+
+    cleanupRef.current = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", onInterrupt);
+      window.removeEventListener("touchstart", onInterrupt);
+    };
+  };
 
   return (
     <button
@@ -118,8 +165,7 @@ export function GoToTop() {
       className="to-top"
       type="button"
       aria-label={translate(lang, "aria.top")}
-      data-cuelume-tap
-      onClick={() => window.scrollTo({ top: 0, behavior: effectiveReducedMotion() ? "auto" : "smooth" })}
+      onClick={onClick}
     >
       <span aria-hidden="true">↑</span>
     </button>
@@ -151,9 +197,11 @@ export function SiteHeader({
     }
     setMounted(true);
     setOpen(true);
+    playIfEnabled("reveal", { effect: "whisper" });
   };
-  const closePanel = () => {
+  const closePanel = (silent = false) => {
     if (!open) return;
+    if (!silent) playIfEnabled("dismiss", { effect: "whisper" });
     setOpen(false);
     if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
     closeTimerRef.current = window.setTimeout(() => setMounted(false), 190);
@@ -188,7 +236,13 @@ export function SiteHeader({
       {/* Portalled to <body>; mounted here because every route renders this
           header, so shortcut notices work site-wide. */}
       <ShortcutNotice />
-      <a className="wordmark" href={wordmarkHref} aria-label={wordmarkLabel}>
+      <a
+        className="wordmark"
+        href={wordmarkHref}
+        aria-label={wordmarkLabel}
+        data-pf-sound="signal"
+        data-pf-variant="soft"
+      >
         {wordmarkText}
       </a>
       <div className="site-header__group" ref={groupRef}>
@@ -197,7 +251,8 @@ export function SiteHeader({
             className="site-nav"
             aria-label={navLabel}
             onClick={(e) => {
-              if ((e.target as Element | null)?.closest("a, button")) play("ready");
+              const hit = (e.target as Element | null)?.closest("a, button");
+              if (hit && !hit.hasAttribute("data-pf-sound")) play("signal", { effect: "whisper" });
             }}
           >
             {children}
@@ -214,7 +269,6 @@ export function SiteHeader({
               aria-controls={menuId}
               aria-label={translate(lang, open ? "nav.menuClose" : "nav.menuOpen")}
               onClick={() => (open ? closePanel() : openPanel())}
-              data-cuelume-tap
             >
               {open ? <CloseIcon /> : <MenuIcon />}
             </button>
@@ -227,8 +281,9 @@ export function SiteHeader({
                 aria-hidden={!open}
                 onTransitionEnd={onPanelTransitionEnd}
                 onClick={(e) => {
-                  if ((e.target as Element | null)?.closest("a, button")) play("ready");
-                  closePanel();
+                  const hit = (e.target as Element | null)?.closest("a, button");
+                  if (hit && !hit.hasAttribute("data-pf-sound")) play("signal", { variant: "soft" });
+                  closePanel(Boolean(hit));
                 }}
               >
                 {children}

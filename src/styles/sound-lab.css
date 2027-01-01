@@ -1,0 +1,238 @@
+.sound-lab {
+  padding-bottom: 72px;
+}
+
+.sound-lab__status {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.sound-lab__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  align-items: flex-end;
+  margin-bottom: 32px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.sound-lab__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sound-lab__field--volume {
+  min-width: min(100%, 15rem);
+  flex: 1;
+  max-width: 22rem;
+}
+
+.sound-lab__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sound-lab__seg {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.sound-lab__seg button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.sound-lab__seg button:hover,
+.sound-lab__btn:hover,
+.sound-lab__demo-btn:hover {
+  border-color: var(--primary);
+}
+
+.sound-lab__seg button:focus-visible,
+.sound-lab__btn:focus-visible,
+.sound-lab__demo-btn:focus-visible,
+.sound-lab__demo-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.sound-lab__seg button.is-active {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.sound-lab__vol-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.sound-lab__vol-row input[type="range"] {
+  flex: 1;
+  min-width: 8rem;
+  accent-color: var(--primary);
+}
+
+.sound-lab__vol-readout {
+  min-width: 3.4rem;
+  text-align: right;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.sound-lab__last {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 9rem;
+}
+
+.sound-lab__last-value {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.sound-lab__catalog {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 40px;
+}
+
+.sound-lab__row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 15rem) 1fr;
+  gap: 12px 24px;
+  align-items: center;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sound-lab__meta h2 {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.sound-lab__meta p {
+  margin: 3px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.sound-lab__variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sound-lab__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 8.5rem;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--element);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sound-lab__btn.is-active,
+.sound-lab__btn--hold.is-held {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.sound-lab__btn-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.sound-lab__btn-note {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.sound-lab__bindings h2 {
+  margin: 0 0 12px;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.sound-lab__binding-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sound-lab__demo-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.sound-lab__demo-input {
+  min-height: 44px;
+  min-width: min(100%, 14rem);
+  flex: 1;
+  max-width: 20rem;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 680px) {
+  .sound-lab__row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .sound-lab__btn {
+    flex: 1 1 calc(50% - 8px);
+    min-width: 7rem;
+  }
+}

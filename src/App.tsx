@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState, useRef } from "react";
-import { bind } from "cuelume";
+import { bind, setMaterial } from "./lib/portfolio-sound";
+import { initPortfolioSound, playCaseStudyEnter } from "./lib/portfolioSound";
+import { initSoundPreferences, playIfEnabled } from "./lib/sound";
 import { blogPosts, blogSeries, buildProjects, galleryItems, socialLinks } from "./data";
 import type { BlogPost, GalleryItem } from "./data";
 import { allCaseStudies, CASE_ORDER } from "./data/caseStudies";
@@ -12,7 +14,7 @@ import { HireForm } from "./components/HireForm";
 import { ImageLightbox, useImageLightbox } from "./components/ImageLightbox";
 import { SkillsSection } from "./components/SkillsSection";
 import { ToolkitSection } from "./components/ToolkitSection";
-import { SocialIcon } from "./components/SkillIcons";
+import { HorizonFooter } from "./components/HorizonFooter";
 import { GoToTop, ScrollProgress, SiteHeader } from "./components/SiteHeader";
 
 import { ScrollJumper } from "./components/ScrollJumper";
@@ -46,6 +48,9 @@ const SystemPage = lazy(() =>
 );
 const ExperimentsPage = lazy(() =>
   import("./components/ExperimentsPage").then((m) => ({ default: m.ExperimentsPage }))
+);
+const SoundLabPage = lazy(() =>
+  import("./components/SoundLabPage").then((m) => ({ default: m.SoundLabPage }))
 );
 
 const routeFallback = <div className="route-fallback" aria-busy="true" />;
@@ -84,6 +89,11 @@ function isSystemRoute(): boolean {
   return pathname === "/system" || pathname === "/system/" || hash === "#/system" || hash === "#/design-system";
 }
 
+function isSoundLabRoute(): boolean {
+  const { pathname, hash } = window.location;
+  return pathname === "/sound" || pathname === "/sound/" || hash === "#/sound";
+}
+
 function getExperimentSlug(): string | null {
   const pathMatch = window.location.pathname.match(/^\/experiments\/([a-z0-9-]+)\/?$/);
   if (pathMatch) return pathMatch[1];
@@ -101,41 +111,6 @@ function isNonEmpty(value: string | undefined): value is string {
 }
 
 type ArchiveView = "gallery" | "blogs";
-
-// Honest local time — the one fact about "now" this page can always show,
-// and the reason a message lands fastest at certain hours. Pure instrument:
-// no words, no status copy.
-function LocalClock() {
-  const [time, setTime] = useState(() =>
-    new Intl.DateTimeFormat("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-      timeZone: "Asia/Kolkata",
-    }).format(new Date())
-  );
-  useEffect(() => {
-    const id = setInterval(
-      () =>
-        setTime(
-          new Intl.DateTimeFormat("en-IN", {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-            timeZone: "Asia/Kolkata",
-          }).format(new Date())
-        ),
-      15_000
-    );
-    return () => clearInterval(id);
-  }, []);
-  const lang = useLang();
-  return (
-    <span className="footer-clock" title={translate(lang, "footer.clockTitle")}>
-      IST {time}
-    </span>
-  );
-}
 
 function getArchiveView(): ArchiveView {
   return new URLSearchParams(window.location.search).get("view") === "blogs" ? "blogs" : "gallery";
@@ -210,7 +185,8 @@ function GallerySection() {
               className="gallery-thumb"
               aria-haspopup="dialog"
               aria-label={translate(lang, "gallery.openAria", { title: item.title })}
-              data-cuelume-navigate
+              data-pf-sound="reveal"
+              data-pf-effect="whisper"
               onClick={() => lightbox.open(i)}
             >
               <img
@@ -256,7 +232,12 @@ function App() {
 
   // Wire the declarative sound bindings once; bind() handles elements added
   // later, and returns an unbind for StrictMode's double-mount.
-  useEffect(() => bind(), []);
+  useEffect(() => {
+    initPortfolioSound();
+    initSoundPreferences();
+    setMaterial("atelier");
+    return bind();
+  }, []);
 
   const caseProjects = CASE_ORDER.map((slug) => caseStudies[slug]).filter((c): c is CaseStudy => !!c).map((c) => localizeCaseStudy(lang, c));
   const localizedPosts = blogPosts.map((post) => localizeBlog(lang, post));
@@ -268,8 +249,21 @@ function App() {
   ];
   const [activeSection, setActiveSection] = useState<string>("top");
   const [caseSlug, setCaseSlug] = useState<string | null>(getCaseSlug());
+  const prevCaseSlugRef = useRef<string | null>(getCaseSlug());
+  useEffect(() => {
+    const prev = prevCaseSlugRef.current;
+    const next = caseSlug;
+    if (prev === next) return;
+    prevCaseSlugRef.current = next;
+    if (!prev && next && (caseStudies[next] || buildProjectsBySlug[next])) {
+      playCaseStudyEnter();
+    } else if (prev && !next) {
+      playIfEnabled("dismiss", { effect: "whisper" });
+    }
+  }, [caseSlug]);
   const [outsideRoute, setOutsideRoute] = useState<boolean>(isOutsideRoute());
   const [systemRoute, setSystemRoute] = useState<boolean>(isSystemRoute());
+  const [soundLabRoute, setSoundLabRoute] = useState<boolean>(isSoundLabRoute());
   const [experimentsRoute, setExperimentsRoute] = useState<boolean>(isExperimentsRoute());
   const [experimentSlug, setExperimentSlug] = useState<string | null>(getExperimentSlug());
   const [archiveView, setArchiveView] = useState<ArchiveView>(getArchiveView);
@@ -278,7 +272,6 @@ function App() {
   const revealArchive = useReveal<HTMLElement>();
   const revealExperience = useReveal<HTMLElement>();
   const revealSkills = useReveal<HTMLElement>();
-  const revealContact = useReveal<HTMLElement>();
   // Keyboard instruments: t theme, w/a/e/c sections.
   useKeyboardShortcuts();
 
@@ -321,15 +314,17 @@ function App() {
       const slug = getCaseSlug();
       const outside = isOutsideRoute();
       const system = isSystemRoute();
+      const soundLab = isSoundLabRoute();
       const experiments = isExperimentsRoute();
       setCaseSlug(slug);
       setOutsideRoute(outside);
       setSystemRoute(system);
+      setSoundLabRoute(soundLab);
       setExperimentsRoute(experiments);
       setExperimentSlug(getExperimentSlug());
       // Only subpages reset scroll; in-page anchors (#work, #cs-overview)
       // keep the reader where they are.
-      if (slug || outside || system || experiments) window.scrollTo(0, 0);
+      if (slug || outside || system || soundLab || experiments) window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", onRouteChange);
     window.addEventListener("popstate", onRouteChange);
@@ -344,16 +339,18 @@ function App() {
     if (
       !outsideRoute &&
       !systemRoute &&
+      !soundLabRoute &&
       !experimentsRoute &&
       (!caseSlug || (!caseStudies[caseSlug] && !buildProjectsBySlug[caseSlug]))
     ) {
       document.title = "Prathamesh | Design, build, explore";
     }
-  }, [caseSlug, outsideRoute, systemRoute, experimentsRoute]);
+  }, [caseSlug, outsideRoute, systemRoute, soundLabRoute, experimentsRoute]);
 
   useEffect(() => {
     if (
       systemRoute ||
+      soundLabRoute ||
       outsideRoute ||
       experimentsRoute ||
       (caseSlug && (caseStudies[caseSlug] || buildProjectsBySlug[caseSlug]))
@@ -373,7 +370,18 @@ function App() {
     );
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [caseSlug, outsideRoute, systemRoute, experimentsRoute]);
+  }, [caseSlug, outsideRoute, systemRoute, soundLabRoute, experimentsRoute]);
+
+  if (soundLabRoute) {
+    return (
+      <>
+        {booted && <InitialLoader onDone={handleBootDone} />}
+        <Suspense fallback={routeFallback}>
+          <SoundLabPage />
+        </Suspense>
+      </>
+    );
+  }
 
   if (experimentsRoute) {
     return (
@@ -444,12 +452,12 @@ function App() {
           wordmarkText="prathamesh"
           navLabel={translate(lang, "nav.primary")}
         >
-          <a href="#work" className={activeSection === "work" ? "is-active" : ""} data-shortcut="w" aria-keyshortcuts="w">{translate(lang, "nav.work")}</a>
-          <a href="#archive" className={activeSection === "archive" ? "is-active" : ""} data-shortcut="a" aria-keyshortcuts="a">{translate(lang, "nav.archive")}</a>
-          <a href="#experience" className={activeSection === "experience" ? "is-active" : ""} data-shortcut="e" aria-keyshortcuts="e">{translate(lang, "nav.experience")}</a>
+          <a href="#work" className={activeSection === "work" ? "is-active" : ""} data-shortcut="w" aria-keyshortcuts="w" data-pf-sound="signal" data-pf-variant="soft">{translate(lang, "nav.work")}</a>
+          <a href="#archive" className={activeSection === "archive" ? "is-active" : ""} data-shortcut="a" aria-keyshortcuts="a" data-pf-sound="signal" data-pf-variant="soft">{translate(lang, "nav.archive")}</a>
+          <a href="#experience" className={activeSection === "experience" ? "is-active" : ""} data-shortcut="e" aria-keyshortcuts="e" data-pf-sound="signal" data-pf-variant="soft">{translate(lang, "nav.experience")}</a>
           <span className="site-nav__sep" aria-hidden="true" />
-          <a href="/outside" data-shortcut="o" aria-keyshortcuts="o">{translate(lang, "nav.outside")}</a>
-          <a href="#contact" className={activeSection === "contact" ? "is-active" : ""} data-shortcut="c" aria-keyshortcuts="c">{translate(lang, "nav.contact")}</a>
+          <a href="/outside" data-shortcut="o" aria-keyshortcuts="o" data-pf-sound="reveal" data-pf-variant="base">{translate(lang, "nav.outside")}</a>
+          <a href="#contact" className={activeSection === "contact" ? "is-active" : ""} data-shortcut="c" aria-keyshortcuts="c" data-pf-sound="signal" data-pf-variant="soft">{translate(lang, "nav.contact")}</a>
         </SiteHeader>
 
         <main id="main-content">
@@ -576,8 +584,8 @@ function App() {
             <div className="collections-head">
               <h2>{translate(lang, "archive.heading")} <span className="section-count">{translate(lang, "archive.count", { n: galleryItems.length, m: blogPosts.length })}</span></h2>
               <div className="collections-toggle" role="group" aria-label={translate(lang, "archive.switchAria")}>
-                <button type="button" aria-pressed={archiveView === "gallery"} data-cuelume-select onClick={() => toggleArchiveView("gallery")}>{translate(lang, "archive.gallery")}</button>
-                <button type="button" aria-pressed={archiveView === "blogs"} data-cuelume-select onClick={() => toggleArchiveView("blogs")}>{translate(lang, "archive.blogs")}</button>
+                <button type="button" aria-pressed={archiveView === "gallery"} data-pf-sound="pick" onClick={() => toggleArchiveView("gallery")}>{translate(lang, "archive.gallery")}</button>
+                <button type="button" aria-pressed={archiveView === "blogs"} data-pf-sound="pick" onClick={() => toggleArchiveView("blogs")}>{translate(lang, "archive.blogs")}</button>
               </div>
             </div>
 
@@ -627,38 +635,15 @@ function App() {
             <ToolkitSection />
           </section>
 
-          <footer className={`site-footer section-frame ${revealContact.revealClass}`} ref={revealContact.ref} id="contact">
-            <HireForm />
-
-            <div className="contact-links">
-              <h3 className="contact-links__title">{translate(lang, "contact.reachTitle")}</h3>
-              <div className="skill-chips">
-                {contactLinks.map((link) => (
-                  <a className="skill-chip" href={link.href} target="_blank" rel="noreferrer" key={link.label} data-cuelume-tap>
-                    <span className="skill-chip__icon" aria-hidden="true"><SocialIcon name={link.label} /></span>
-                    {link.label}
-                    <span className="sr-only">: {link.note} {translate(lang, "card.openTab")}</span>
-                  </a>
-                ))}
-              </div>
+          <footer className="site-footer site-footer--horizon" id="contact">
+            <div className="section-frame site-footer__contact">
+              <HireForm />
             </div>
 
-            <p className="footer-meta">
-              <LocalClock /> · <span className="footer-keys">{translate(lang, "footer.keys")}</span>
-            </p>
-            <p className="footer-meta">
-              © 2026 Prathamesh · <a href="#top">{translate(lang, "footer.top")} ↑</a> ·{" "}
-              <a href="/system">{translate(lang, "footer.system")}</a> ·{" "}
-              <a href="/experiments">Experiments</a> ·{" "}
-              <button
-                type="button"
-                className="footer-play"
-                data-cuelume-tap
-                onClick={() => window.dispatchEvent(new CustomEvent("portfolio:play-game"))}
-              >
-                {translate(lang, "footer.play")}
-              </button>
-            </p>
+            <HorizonFooter
+              links={contactLinks}
+              onPlayGame={() => window.dispatchEvent(new CustomEvent("portfolio:play-game"))}
+            />
           </footer>
         </main>
       </div>

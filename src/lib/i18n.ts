@@ -1,6 +1,6 @@
-// Language preference, mirroring lib/theme.ts: a stored choice wins, else
-// the OS/browser language, else English. `lang-changed` announces the intent
-// (like theme-changed); components re-render from the event payload.
+// Language preference: a stored choice wins, else the OS/browser language,
+// else English. `lang-changed` announces the change; components re-render
+// from the event payload.
 
 import { useEffect, useState } from "react";
 import { en, hi, mr, type LocaleKey } from "../data/locales";

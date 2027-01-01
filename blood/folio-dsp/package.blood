@@ -1,0 +1,7 @@
+Package {
+    name: "folio_dsp"
+    version: "0.2.0"
+    ffi: Ffi {
+        symbols: ["render_folio", "render_sound"]
+    }
+}

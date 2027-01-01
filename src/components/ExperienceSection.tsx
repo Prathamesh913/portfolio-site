@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { effectiveReducedMotion } from "../lib/preferences";
 import { createPortal } from "react-dom";
-import { play } from "cuelume";
+import { play } from "../lib/portfolio-sound";
 import { experience, type ExperienceItem } from "../data/profile";
 import { translate, useLang } from "../lib/i18n";
 import { localizeExperience } from "../data/localized";
@@ -186,7 +186,8 @@ function ExperienceMemoModal({
           <button
             type="button"
             className="exp-memo-sheet__close"
-            data-cuelume-navigate
+            data-pf-sound="dismiss"
+            data-pf-effect="whisper"
             onClick={requestClose}
             aria-label={translate(lang, "exp.closeAria")}
           >
@@ -243,7 +244,7 @@ function ExperienceMemoModal({
             type="button"
             className="exp-memo-navbtn"
             onClick={() => {
-              play("ready");
+              play("pick", { effect: "whisper" });
               navigate(prevIdx, "prev");
             }}
             aria-label={translate(lang, "exp.prevAria", { org: records[prevIdx].org })}
@@ -254,7 +255,7 @@ function ExperienceMemoModal({
             type="button"
             className="exp-memo-navbtn"
             onClick={() => {
-              play("ready");
+              play("pick", { effect: "whisper" });
               navigate(nextIdx, "next");
             }}
             aria-label={translate(lang, "exp.nextAria", { org: records[nextIdx].org })}
@@ -315,7 +316,8 @@ export function ExperienceSection() {
             id={`exp-sleeve-${item.index}`}
             type="button"
             className="exp-sleeve"
-            data-cuelume-navigate
+            data-pf-sound="reveal"
+            data-pf-effect="whisper"
             onClick={() => openModal(item.index)}
             aria-haspopup="dialog"
             aria-label={translate(lang, "exp.openAria", { org: item.org, role: item.role, period: item.period, summary: item.summaryLine })}

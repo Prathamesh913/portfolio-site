@@ -10,7 +10,6 @@ import {
   typeRamp,
 } from "../data/system";
 import { contrastRatio, gradeContrast } from "../lib/color";
-import { applyThemePref, type Theme } from "../lib/theme";
 import { SkillIcon } from "./SkillIcons";
 import { translate, useLang, type Lang } from "../lib/i18n";
 import { effectiveReducedMotion } from "../lib/preferences";
@@ -42,6 +41,7 @@ const TOC = [
   { id: "sys-type", label: "Type" },
   { id: "sys-space", label: "Space" },
   { id: "sys-motion", label: "Motion" },
+  { id: "sys-sound", label: "Sound" },
   { id: "sys-components", label: "Components" },
   { id: "sys-accessibility", label: "Accessibility" },
   { id: "sys-notes", label: "Notes" },
@@ -57,9 +57,7 @@ function useLiveTokens(): Record<string, string> {
       for (const name of ALL_TOKENS) next[name] = styles.getPropertyValue(name).trim();
       setTokens(next);
     };
-    // `theme-changed` is an intent event and fires before a View Transition
-    // applies the new variables. The page reads styles, so it observes the
-    // attribute that carries them, then reads on the next frame.
+    // Observe `data-contrast` so live token readouts stay in sync with high-contrast mode.
     let frame = 0;
     const schedule = () => {
       cancelAnimationFrame(frame);
@@ -69,35 +67,15 @@ function useLiveTokens(): Record<string, string> {
     const observer = new MutationObserver(schedule);
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme", "data-contrast"],
+      attributeFilter: ["data-contrast"],
     });
-    window.addEventListener("theme-changed", schedule);
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    mq.addEventListener("change", schedule);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener("theme-changed", schedule);
-      mq.removeEventListener("change", schedule);
     };
   }, []);
 
   return tokens;
-}
-
-function useCurrentTheme(): Theme {
-  const [theme, setTheme] = useState<Theme>(() =>
-    document.documentElement.dataset.theme === "light" ? "light" : "dark"
-  );
-  useEffect(() => {
-    const onChange = (event: Event) => {
-      const next = (event as CustomEvent<Theme>).detail;
-      if (next === "light" || next === "dark") setTheme(next);
-    };
-    window.addEventListener("theme-changed", onChange);
-    return () => window.removeEventListener("theme-changed", onChange);
-  }, []);
-  return theme;
 }
 
 function useReducedMotion(): boolean {
@@ -196,7 +174,6 @@ export function SystemPage() {
   const tocRef = useRef<HTMLElement>(null);
   const [activeSection, setActiveSection] = useState(TOC[0].id);
   const tokens = useLiveTokens();
-  const theme = useCurrentTheme();
   const reducedMotion = useReducedMotion();
   const [copied, setCopied] = useState<string | null>(null);
   const [motionAcross, setMotionAcross] = useState(false);
@@ -296,14 +273,7 @@ export function SystemPage() {
           <h1 ref={headingRef} tabIndex={-1}>{translate(lang, "sys.title")}</h1>
           <p className="sys-intro">{translate(lang, "sys.intro")}</p>
           <div className="sys-head__meta">
-            <span className="sys-theme-pill">{translate(lang, theme === "dark" ? "sys.themeDark" : "sys.themeLight")}</span>
-            <button
-              type="button"
-              className="sys-theme-btn"
-              onClick={() => applyThemePref(theme === "dark" ? "light" : "dark")}
-            >
-              {translate(lang, theme === "dark" ? "toggle.themeLight" : "toggle.themeDark")} <span aria-hidden="true">◐</span>
-            </button>
+            <span className="sys-theme-pill">{translate(lang, "sys.themeDark")}</span>
             <span className="sys-head__count">{translate(lang, "sys.tokenCount", { n: ALL_TOKENS.length })}</span>
           </div>
         </header>
@@ -539,6 +509,67 @@ export function SystemPage() {
                 ? translate(lang, "sys.motionReducedOn")
                 : translate(lang, "sys.motionReducedOff")}
             </p>
+          </div>
+        </section>
+
+        <section className="sys-section" id="sys-sound" aria-labelledby="sys-sound-heading">
+          <div className="sys-section__head">
+            <h2 id="sys-sound-heading">Sound</h2>
+            <p>
+              All 19 one-shot variations across 7 core cues are synthesized in Blood and compiled to a single zero-import WASM module.
+            </p>
+          </div>
+
+          <div className="sys-space-live">
+            <div>
+              <code>public/wasm/folio_dsp.wasm</code>
+              <strong>15 KB</strong>
+              <span>0 runtime imports</span>
+            </div>
+            <div>
+              <code>PF_SOUND_CATALOG</code>
+              <strong>7 · 19</strong>
+              <span>core cues · variations</span>
+            </div>
+            <div>
+              <code>createWoodRoomImpulse</code>
+              <strong>145 ms</strong>
+              <span>procedural room at 9% wet</span>
+            </div>
+          </div>
+
+          <div className="sys-notes-grid">
+            <div>
+              <h3>Synthesis & routing</h3>
+              <ul className="sys-list">
+                <li>
+                  Damped modal resonators (wood knocks, felt mallets, and paper transients) rendered into cached Web Audio buffers via <code>render_sound</code>.
+                </li>
+                <li>
+                  Signature <code>folio</code> knock pairs three modes (<code>1× / 1.50× / 2.52×</code>), a 5.8 ms mallet, 14% downward settle, and a 66 ms rebound through a gentle 1-pole warmth filter.
+                </li>
+                <li>
+                  Every bound control adds subtle stereo micro-panning (<code>±0.24</code>) and switches shift pitch up when turned on (<code>+1.5 st</code>) and down when turned off (<code>-1.3 st</code>).
+                </li>
+                <li>
+                  Sustained <code>hold</code> runs as a continuous Web Audio fifth hum while requests are in flight.
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3>Source & rebuild</h3>
+              <ul className="sys-list">
+                <li>
+                  DSP source lives in <code>blood/folio-dsp/lib.blood</code> with native bounds and tail-decay tests covering every variation.
+                </li>
+                <li>
+                  Rebuild and test with <code>npm run build:blood</code>.
+                </li>
+                <li>
+                  Audition every voice, environment (<code>atelier</code> / <code>bench</code>), and live room mix in <a href="/sound">Sound lab →</a>.
+                </li>
+              </ul>
+            </div>
           </div>
         </section>
 

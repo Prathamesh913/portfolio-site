@@ -52,7 +52,8 @@ function CaseStudyGallery({ gallery }: { gallery: CaseStudy["galleries"][number]
               className="cs-screen__btn"
               aria-haspopup="dialog"
               aria-label={translate(lang, "gallery.openAria", { title: s.alt })}
-              data-cuelume-navigate
+              data-pf-sound="reveal"
+              data-pf-effect="whisper"
               onClick={() => lightbox.open(i)}
             >
               <img

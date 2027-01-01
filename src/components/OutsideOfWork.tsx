@@ -62,7 +62,7 @@ function YouTubeBlock() {
                   href={video.url}
                   target="_blank"
                   rel="noreferrer"
-                  data-cuelume-tap
+                  data-pf-sound="press"
                 >
                   <img
                     src={video.thumbnail}

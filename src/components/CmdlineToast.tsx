@@ -5,8 +5,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { playIfEnabled } from "../lib/sound";
 
-export type ToastMessage = { text: string; tone: "info" | "error" } | null;
+export type ToastMessage = { text: string; tone: "info" | "error"; silent?: boolean } | null;
 
 const VISIBLE_MS = 3200;
 
@@ -16,6 +17,9 @@ export function CmdlineToast({ message }: { message: ToastMessage }) {
 
   useEffect(() => {
     if (!message) return;
+    if (!message.silent) {
+      playIfEnabled("deny", { variant: "caution" });
+    }
     setShown(true);
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setShown(false), VISIBLE_MS);

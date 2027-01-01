@@ -223,7 +223,7 @@ export function RecentlyWatched() {
                     else itemRefs.current.delete(group.key);
                   }}
                   type="button"
-                  data-cuelume-tap
+                  data-pf-sound="press"
                   aria-expanded={isOpen}
                   aria-label={`${group.title}${meta ? `, ${meta}` : ""}`}
                   className={`watch-rack__item watch-rack__item--${group.kind}${isOpen ? " is-open" : ""}`}
@@ -289,7 +289,7 @@ export function RecentlyWatched() {
               href={latest.traktUrl}
               target="_blank"
               rel="noreferrer"
-              data-cuelume-tap
+              data-pf-sound="press"
             >
               {translate(lang, "recent.onTrakt")} ↗
               <span className="sr-only"> {translate(lang, "card.openTab")}</span>
@@ -308,7 +308,7 @@ export function RecentlyWatched() {
                     href={ep.traktUrl}
                     target="_blank"
                     rel="noreferrer"
-                    data-cuelume-tap
+                    data-pf-sound="press"
                   >
                     {shortCode(ep) && <b>{shortCode(ep)}</b>}
                     <span>{ep.episodeTitle || epCode(ep)}</span>
@@ -327,7 +327,7 @@ export function RecentlyWatched() {
 
       {snapshot.profileUrl && (
         <p className="recently-profile">
-          <a href={snapshot.profileUrl} target="_blank" rel="noreferrer" data-cuelume-tap>
+          <a href={snapshot.profileUrl} target="_blank" rel="noreferrer" data-pf-sound="press">
             {translate(lang, "recent.viewTrakt")} ↗<span className="sr-only"> {translate(lang, "card.openTab")}</span>
           </a>
         </p>

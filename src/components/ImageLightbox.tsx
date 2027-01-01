@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { play } from "cuelume";
+import { play } from "../lib/portfolio-sound";
 import { translate, useLang } from "../lib/i18n";
 import { effectiveReducedMotion } from "../lib/preferences";
 
@@ -131,7 +131,7 @@ export function ImageLightbox({
       <div className="gallery-lightbox__panel" ref={dialogRef} onClick={(e) => e.stopPropagation()}>
         <div className="gallery-lightbox__bar">
           {hasMany && <p className="gallery-lightbox__count">{index + 1} / {entries.length}</p>}
-          <button type="button" className="gallery-lightbox__btn" onClick={requestClose} aria-label={translate(lang, "lightbox.closeAria")} data-cuelume-navigate>{translate(lang, "lightbox.close")} ✕</button>
+          <button type="button" className="gallery-lightbox__btn" onClick={requestClose} aria-label={translate(lang, "lightbox.closeAria")} data-pf-sound="dismiss" data-pf-effect="whisper">{translate(lang, "lightbox.close")} ✕</button>
         </div>
         <div className={`gallery-lightbox__stage${switching ? " is-switching" : ""}`}>
         <img
@@ -162,7 +162,7 @@ export function ImageLightbox({
               type="button"
               className="gallery-lightbox__btn"
               onClick={() => {
-                play("ready");
+                play("pick", { effect: "whisper" });
                 navigateAnimated(prevIndex);
               }}
               aria-label={translate(lang, "lightbox.prevAria", { title: entries[prevIndex].title ?? entries[prevIndex].alt })}
@@ -173,7 +173,7 @@ export function ImageLightbox({
               type="button"
               className="gallery-lightbox__btn"
               onClick={() => {
-                play("ready");
+                play("pick", { effect: "whisper" });
                 navigateAnimated(nextIndex);
               }}
               aria-label={translate(lang, "lightbox.nextAria", { title: entries[nextIndex].title ?? entries[nextIndex].alt })}

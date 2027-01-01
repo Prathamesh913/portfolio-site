@@ -24,15 +24,11 @@
     <meta name="twitter:image:alt" content="Prathamesh — design interfaces for operational software and build small tools." />
     <meta name="theme-color" id="theme-color" content="#080808" />
     <link rel="canonical" href="https://prathamesh.site/" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content="dark" />
     <script>
       try {
-        var t = localStorage.getItem("portfolio-theme");
-        if (t !== "light" && t !== "dark") {
-          t = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-        }
-        document.documentElement.dataset.theme = t;
-        document.documentElement.style.colorScheme = t;
+        document.documentElement.dataset.theme = "dark";
+        document.documentElement.style.colorScheme = "dark";
         // Language: stored choice, else browser language, else English.
         var lg = localStorage.getItem("portfolio-lang");
         if (lg !== "mr" && lg !== "hi") {
@@ -58,10 +54,6 @@
         if (localStorage.getItem("portfolio-contrast") === "high") root.dataset.contrast = "high";
         if (localStorage.getItem("portfolio-links") === "underline") root.dataset.links = "underline";
         if (localStorage.getItem("portfolio-focus") === "strong") root.dataset.focus = "strong";
-        // Keep the OS chrome (status bar / toolbar) the same as the page
-        // background — never the brand accent.
-        var m = document.querySelector('meta[name="theme-color"]');
-        if (m) m.content = t === "light" ? "#ffffff" : "#080808";
       } catch (e) {}
     </script>
     <!-- Gradient sphere favicon matching the site's orange-to-blue palette. -->

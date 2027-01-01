@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/prerender-seo.mjs",
+    "build:blood": "cd blood/folio-dsp && ~/.blood/bin/blood test && ~/.blood/bin/blood build folio_dsp --target wasm32-unknown-unknown --emit cdylib --opt 2 -o ../../public/wasm/folio_dsp.wasm",
     "preview": "vite preview",
     "spotify:auth": "node scripts/spotify-auth.mjs",
     "trakt:auth": "node scripts/trakt-auth.mjs"
@@ -14,7 +15,6 @@
     "@vercel/analytics": "^2.0.1",
     "@vitejs/plugin-react": "latest",
     "allo-font": "^1.1.0",
-    "cuelume": "^0.2.8",
     "react": "latest",
     "react-dom": "latest",
     "skullet": "^0.0.3",

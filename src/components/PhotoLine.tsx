@@ -142,7 +142,8 @@ export function PhotoLine({ photos }: { photos: Photo[] }) {
                   className="polaroid__button"
                   aria-haspopup="dialog"
                   aria-label={translate(lang, "gallery.openAria", { title: photo.alt })}
-                  data-cuelume-navigate
+                  data-pf-sound="reveal"
+                  data-pf-effect="whisper"
                   onClick={() => {
                     if (!dragMoved.current) lightbox.open(i);
                   }}

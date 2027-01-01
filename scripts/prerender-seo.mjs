@@ -187,6 +187,21 @@ const routes = [
     },
   },
   {
+    path: "/sound",
+    title: "Sound lab — Prathamesh Jadhav",
+    h1: "Sound lab",
+    desc: "Try every portfolio-sound cue, theme, and emphasis — the interface audio playground for this site.",
+    type: "website",
+    schema: {
+      "@type": "WebPage",
+      name: "Sound lab",
+      description: "Try every portfolio-sound cue, theme, and emphasis — the interface audio playground for this site.",
+      url: `${SITE}/sound`,
+      isPartOf: { "@id": `${SITE}/#website` },
+      author,
+    },
+  },
+  {
     path: "/system",
     title: "The System — Prathamesh Jadhav | Living Design Spec",
     h1: "The system behind this site",

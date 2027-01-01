@@ -1,21 +1,17 @@
 // Keyboard shortcuts for the home page — instruments, not decoration.
 //
-//   t  toggle theme        w  work        a  archive
-//   e  experience          c  contact     o  outside of work
+//   w  work        a  archive        e  experience
+//   c  contact     o  outside of work
 //   p  preferences panel (owned by Preferences.tsx, which mounts this hook's
 //      sibling listener)    ←/→  lightbox images
 //
 // Deliberately quiet: no modifier chords, nothing hijacked while the visitor
 // is in the lightbox (that dialog owns Escape and the arrows), nothing fired
 // from a text field. Section jumps use the page's own smooth scrolling.
-//
-// The theme flip goes through applyThemePref (localStorage + View Transition
-// crossfade) and announces itself, so the Preferences panel stays in sync.
 
 import { useEffect } from "react";
-import { emitBackdropRipple } from "../components/PlasmaBackdrop";
 import { translate, useLang } from "./i18n";
-import { applyThemePref } from "./theme";
+import { playIfEnabled } from "./sound";
 import { effectiveReducedMotion } from "./preferences";
 
 type SectionKey = "w" | "a" | "e" | "c";
@@ -52,24 +48,10 @@ export function useKeyboardShortcuts(): void {
       if (document.body.classList.contains("is-game-playing")) return;
 
       const key = event.key.toLowerCase();
-      if (key === "t") {
-        event.preventDefault();
-        const current = document.documentElement.dataset.theme === "light" ? "light" : "dark";
-        const prefToggle = document.querySelector<HTMLElement>(".pref-toggle");
-        if (prefToggle) {
-          const rect = prefToggle.getBoundingClientRect();
-          const cx = rect.left + rect.width / 2;
-          const cy = rect.top + rect.height / 2;
-          emitBackdropRipple(cx, cy, 240, 5);
-          applyThemePref(current === "light" ? "dark" : "light", { revealFrom: { x: cx, y: cy } });
-        } else {
-          applyThemePref(current === "light" ? "dark" : "light");
-        }
-        return;
-      }
       if (key === "o") {
         // Outside of Work is a route, not a home section — navigate to it.
         event.preventDefault();
+        playIfEnabled("reveal", { variant: "base" });
         window.location.hash = "#/outside";
         return;
       }
@@ -90,6 +72,7 @@ export function useKeyboardShortcuts(): void {
           return;
         }
         event.preventDefault();
+        playIfEnabled("signal", { variant: "soft" });
         target.scrollIntoView({ behavior: effectiveReducedMotion() ? "auto" : "smooth", block: "start" });
       }
     };

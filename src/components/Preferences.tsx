@@ -1,14 +1,15 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { play, unlock } from "cuelume";
+import { play, unlock } from "../lib/portfolio-sound";
+import { playIfEnabled } from "../lib/sound";
 import { emitBackdropRipple } from "./PlasmaBackdrop";
 import { applyLang, translate, useLang, LANGS, LANG_NAMES, type Lang } from "../lib/i18n";
+import { MASTER_VOLUME_MAX } from "../lib/portfolio-sound";
 import {
-  applyThemePref,
-  getThemePref,
-  STORAGE_KEY,
-  type ThemePref,
-} from "../lib/theme";
-import { applySoundEnabled, getInitialSoundEnabled } from "../lib/sound";
+  applySoundEnabled,
+  applySoundGain,
+  getInitialSoundEnabled,
+  getInitialSoundGain,
+} from "../lib/sound";
 import {
   applyBackdropPref,
   applyContrastPref,
@@ -112,6 +113,7 @@ function Seg<T extends string | number>({
               aria-checked={selected}
               tabIndex={selected ? 0 : -1}
               className={`pref-seg__btn${selected ? " is-selected" : ""}`}
+              data-pf-sound="pick"
               onClick={(event) => onChange(option.value, event.currentTarget)}
             >
               {option.label}
@@ -127,10 +129,13 @@ function SwitchRow({
   label,
   checked,
   onToggle,
+  muteRuido,
 }: {
   label: string;
   checked: boolean;
   onToggle: (next: boolean) => void;
+  /** Sound toggle owns its own cues. */
+  muteRuido?: boolean;
 }) {
   return (
     <div className="pref-row pref-row--switch">
@@ -141,6 +146,7 @@ function SwitchRow({
         aria-checked={checked}
         aria-label={label}
         className={`pref-switch${checked ? " is-on" : ""}`}
+        data-pf-sound={muteRuido ? undefined : "latch"}
         onClick={() => onToggle(!checked)}
       >
         <span className="pref-switch__knob" aria-hidden="true" />
@@ -150,9 +156,8 @@ function SwitchRow({
 }
 
 /**
- * One home for display preferences: language, theme, sound, motion,
+ * One home for display preferences: language, sound, motion,
  * text size, backdrop intensity, contrast, links, and focus ring.
- * Replaces the three loose header toggles (lamp / EN / speaker).
  */
 export function Preferences() {
   const lang = useLang();
@@ -162,8 +167,8 @@ export function Preferences() {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const [themePref, setThemePref] = useState<ThemePref>(getThemePref);
   const [soundOn, setSoundOn] = useState(getInitialSoundEnabled);
+  const [soundGain, setSoundGain] = useState(getInitialSoundGain);
   const [motionPref, setMotionPref] = useState<MotionPref>(getMotionPref);
   const [textSize, setTextSize] = useState<TextSizePref>(getTextSizePref);
   const [backdropPref, setBackdropPref] = useState<BackdropPref>(getBackdropPref);
@@ -178,10 +183,12 @@ export function Preferences() {
     }
     setMounted(true);
     setOpen(true);
+    playIfEnabled("reveal", { effect: "whisper" });
   };
 
   const closePanel = () => {
     if (!open) return;
+    playIfEnabled("dismiss", { effect: "whisper" });
     setOpen(false);
     if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
     // Fallback only: primary unmount is onTransitionEnd below. 190ms > the
@@ -197,9 +204,9 @@ export function Preferences() {
     if (!open && event.propertyName === "opacity") setMounted(false);
   };
 
-  // "p" toggles this panel (hover hint on the button says so; "t" remains
-  // theme-only, owned by useKeyboardShortcuts). Same guards as that hook:
-  // no modifiers, no text fields, no game, no foreign dialog (lightbox).
+  // "p" toggles this panel (hover hint on the button says so).
+  // Same guards as useKeyboardShortcuts: no modifiers, no text fields,
+  // no game, no foreign dialog (lightbox).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -226,44 +233,15 @@ export function Preferences() {
   useEffect(() => {
     initPreferences();
     applySoundEnabled(getInitialSoundEnabled());
-  }, []);
-
-  // Follow the OS live while the theme preference is "system".
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: light)");
-    const onChange = () => {
-      if (getThemePref() === "system") applyThemePref("system");
-    };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-
-  // Keep the segmented theme control in sync when the theme changes outside
-  // this panel (the `t` shortcut or the system page's preview button).
-  useEffect(() => {
-    const onThemePref = (event: Event) => {
-      const next = (event as CustomEvent<ThemePref>).detail;
-      setThemePref(
-        next === "dark" || next === "light" || next === "system" ? next : getThemePref()
-      );
-    };
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) setThemePref(getThemePref());
-    };
-    window.addEventListener("theme-pref-changed", onThemePref);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener("theme-pref-changed", onThemePref);
-      window.removeEventListener("storage", onStorage);
-    };
+    applySoundGain(getInitialSoundGain());
   }, []);
 
   useEffect(() => {
     if (!open) return;
     // Re-read stored values each time the panel opens so it never shows a
-    // stale state after a shortcut, another tab, or the system page.
-    setThemePref(getThemePref());
+    // stale state after another tab or system change.
     setSoundOn(getInitialSoundEnabled());
+    setSoundGain(getInitialSoundGain());
     setMotionPref(getMotionPref());
     setTextSize(getTextSizePref());
     setBackdropPref(getBackdropPref());
@@ -295,10 +273,10 @@ export function Preferences() {
       setSoundOn(true);
       applySoundEnabled(true);
       await unlock();
-      play("tap", { emphasis: "subtle" });
+      play("press", { variant: "soft" });
       return;
     }
-    play("navigate", { emphasis: "subtle" });
+    play("dismiss", { variant: "soft" });
     window.setTimeout(() => {
       applySoundEnabled(false);
       setSoundOn(false);
@@ -320,7 +298,6 @@ export function Preferences() {
         aria-haspopup="dialog"
         aria-keyshortcuts="p"
         data-shortcut="p"
-        data-cuelume-tap
         onClick={(event) => {
           if (!open) {
             const rect = event.currentTarget.getBoundingClientRect();
@@ -341,6 +318,7 @@ export function Preferences() {
           aria-label={t("pref.title")}
           inert={!open}
           aria-hidden={!open}
+          data-pf-effect="whisper"
           onTransitionEnd={onPanelTransitionEnd}
         >
           <div className="pref-panel__head">
@@ -363,21 +341,6 @@ export function Preferences() {
             value={lang}
             options={LANGS.map((value) => ({ value, label: LANG_NAMES[value] }))}
             onChange={(value) => applyLang(value)}
-          />
-          <Seg<ThemePref>
-            label={t("pref.theme")}
-            value={themePref}
-            options={[
-              { value: "dark", label: t("pref.dark") },
-              { value: "light", label: t("pref.light") },
-              { value: "system", label: t("pref.system") },
-            ]}
-            onChange={(value, source) => {
-              setThemePref(value);
-              applyThemePref(value);
-              const rect = source.getBoundingClientRect();
-              emitBackdropRipple(rect.left + rect.width / 2, rect.top + rect.height / 2, 180, 4);
-            }}
           />
           <Seg<MotionPref>
             label={t("pref.motion")}
@@ -420,8 +383,29 @@ export function Preferences() {
           <SwitchRow
             label={t("pref.sound")}
             checked={soundOn}
+            muteRuido
             onToggle={(next) => void toggleSound(next)}
           />
+          <div className="pref-row">
+            <span className="pref-row__label" id="pref-sound-gain-label">
+              {t("pref.soundGain")}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={MASTER_VOLUME_MAX}
+              step={0.05}
+              value={soundGain}
+              disabled={!soundOn}
+              aria-labelledby="pref-sound-gain-label"
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                setSoundGain(next);
+                applySoundGain(next);
+                play("press", { effect: "whisper" });
+              }}
+            />
+          </div>
           <SwitchRow
             label={t("pref.contrast")}
             checked={contrast}

@@ -77,7 +77,7 @@ function GithubUnavailable({ onRetry }: { onRetry: () => void }) {
         {translate(lang, "github.unavailableBody")}
       </p>
       <div className="github-error__actions">
-        <button type="button" className="github-error__retry" data-cuelume-tap onClick={onRetry}>
+        <button type="button" className="github-error__retry" data-pf-sound="press" onClick={onRetry}>
           {translate(lang, "github.retry")}
         </button>
       </div>

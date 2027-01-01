@@ -1,0 +1,589 @@
+namespace folio_dsp
+
+// Pure-Blood modal wood / felt-mallet synthesizer for the entire portfolio sound catalog.
+// Zero imports, zero allocations, zero syscalls — compiles straight to wasm32-unknown-unknown.
+//
+// Sound IDs:
+//   0 press    (0 base, 1 soft, 2 crisp)
+//   1 pick     (0 base, 1 latch, 2 scribe)
+//   2 reveal   (0 base, 1 folio, 2 bench)
+//   3 dismiss  (0 base, 1 soft)
+//   4 confirm  (0 base, 1 bloom, 2 spark)
+//   5 signal   (0 base, 1 soft, 2 wide)
+//   6 deny     (0 base, 1 caution)
+
+const PI: f64 = 3.141592653589793
+const TAU: f64 = 6.283185307179586
+
+fn wrap_pi(x: f64) -> f64 {
+    let v = x
+    loop {
+        if v > PI {
+            v = v - TAU
+            continue
+        }
+        if v < -PI {
+            v = v + TAU
+            continue
+        }
+        break
+    }
+    v
+}
+
+fn sin_f64(x: f64) -> f64 {
+    let a = wrap_pi(x)
+    if a > PI * 0.5 {
+        a = PI - a
+    } else if a < -PI * 0.5 {
+        a = -PI - a
+    }
+    let a2 = a * a
+    let term = a
+    let sum = a
+    term = -term * a2 / 6.0
+    sum = sum + term
+    term = -term * a2 / 20.0
+    sum = sum + term
+    term = -term * a2 / 42.0
+    sum = sum + term
+    term = -term * a2 / 72.0
+    sum = sum + term
+    sum
+}
+
+fn cos_f64(x: f64) -> f64 {
+    sin_f64(x + PI * 0.5)
+}
+
+fn exp_neg(x: f64) -> f64 {
+    if x <= 0.0 {
+        return 1.0
+    }
+    if x > 40.0 {
+        return 0.0
+    }
+    let u = -x / 64.0
+    let y = 1.0 + u + (u * u) * 0.5 + (u * u * u) / 6.0 + (u * u * u * u) / 24.0
+    let r = y
+    let i: u64 = 0
+    while i < 6 {
+        r = r * r
+        i = i + 1
+    }
+    r
+}
+
+@overflow(wrap)
+fn next_noise(mut seed: u32) -> f64 {
+    let x = seed
+    x = x ^ (x << 13u32)
+    x = x ^ (x >> 17u32)
+    x = x ^ (x << 5u32)
+    seed = x
+    let signed = x.to_i64() - 2147483648
+    signed.to_f64() / 2147483648.0
+}
+
+fn clamp_f64(x: f64, lo: f64, hi: f64) -> f64 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+fn abs_f64(x: f64) -> f64 {
+    if x < 0.0 { -x } else { x }
+}
+
+fn mix_sample(mut out: [f32], idx: u64, sample: f64) {
+    let mixed = out[idx].to_f64() + sample
+    out[idx] = (mixed / (1.0 + abs_f64(mixed) * 0.85)).to_f32()
+}
+
+@derive(Copy)
+struct Mode {
+    re: f64
+    im: f64
+    c: f64
+    s: f64
+    decay: f64
+    gain: f64
+}
+
+fn make_mode(freq: f64, decay_s: f64, gain: f64, sr: f64) -> Mode {
+    let w = TAU * freq / sr
+    let d = exp_neg(6.907755278982137 / (decay_s * sr))
+    Mode {
+        re: 0.0,
+        im: 0.0,
+        c: cos_f64(w),
+        s: sin_f64(w),
+        decay: d,
+        gain: gain,
+    }
+}
+
+fn tick_mode(mut m: Mode, excite: f64) -> f64 {
+    let nr = (m.re * m.c - m.im * m.s) * m.decay + excite
+    let ni = (m.re * m.s + m.im * m.c) * m.decay
+    m.re = nr
+    m.im = ni
+    nr * m.gain
+}
+
+fn tick_mode_pitch(mut m: Mode, freq: f64, sr: f64, excite: f64) -> f64 {
+    let w = TAU * freq / sr
+    let c = cos_f64(w)
+    let s = sin_f64(w)
+    let nr = (m.re * c - m.im * s) * m.decay + excite
+    let ni = (m.re * s + m.im * c) * m.decay
+    m.re = nr
+    m.im = ni
+    nr * m.gain
+}
+
+// Reusable felt-mallet + modal note — the shared voice behind pick, reveal,
+// dismiss, confirm, and signal so every sound feels like the same instrument.
+fn render_mallet(
+    mut out: [f32],
+    sr: f64,
+    start_s: f64,
+    freq: f64,
+    decay_s: f64,
+    vel: f64,
+    over_ratio: f64,
+    over_gain: f64,
+    over_decay_s: f64,
+    mallet_ms: f64,
+    lp_fc: f64,
+    seed_init: u32,
+    breath: f64,
+) {
+    let n = out.len()
+    let start_i = (start_s * sr).to_u64()
+    if start_i >= n {
+        return
+    }
+    let m0 = make_mode(freq, decay_s, 0.78 * vel, sr)
+    let m1 = make_mode(freq * over_ratio, over_decay_s, over_gain * vel, sr)
+
+    // Keep mallet shorter than ~half a cycle of `freq` so high notes don't self-cancel.
+    let half_cycle_ms = 520.0 / clamp_f64(freq, 80.0, 2000.0)
+    let eff_mallet_ms = clamp_f64(if mallet_ms < half_cycle_ms { mallet_ms } else { half_cycle_ms }, 0.65, 6.0)
+    let exc_len = (eff_mallet_ms * 0.001 * sr).to_u64()
+    if exc_len < 6u64 {
+        exc_len = 6u64
+    }
+    let burst_len = (0.018 * sr).to_u64()
+    if burst_len < 12u64 {
+        burst_len = 12u64
+    }
+
+    let seed = seed_init
+    let lp_n: f64 = 0.0
+    let hp_prev: f64 = 0.0
+    let out_lp: f64 = 0.0
+    let out_alpha = clamp_f64(TAU * lp_fc / sr, 0.1, 0.65)
+    let exc_scale = 0.026 / clamp_f64(eff_mallet_ms / 2.2, 0.28, 2.5)
+
+    let i = start_i
+    while i < n {
+        let local = i - start_i
+        let mallet: f64 = 0.0
+        if local < exc_len {
+            let phase = (local.to_f64() + 0.5) / exc_len.to_f64()
+            mallet = 0.5 * (1.0 - cos_f64(TAU * phase))
+        }
+        let air: f64 = 0.0
+        if breath > 0.0 && local < burst_len {
+            let t = local.to_f64() / burst_len.to_f64()
+            let env = (1.0 - t) * (1.0 - t)
+            let att = if local < 36u64 { local.to_f64() / 36.0 } else { 1.0 }
+            let raw = next_noise(mut seed)
+            lp_n = lp_n + 0.24 * (raw - lp_n)
+            let bp = lp_n - hp_prev
+            hp_prev = lp_n * 0.85
+            air = bp * env * att * breath * vel
+        }
+        let excite = mallet * exc_scale
+        let raw_s = tick_mode(mut m0, excite) + tick_mode(mut m1, excite * 0.65) + air
+        out_lp = out_lp + out_alpha * (raw_s - out_lp)
+        mix_sample(mut out, i, out_lp)
+        i = i + 1
+    }
+}
+
+// Physical wood-knock voice with optional downward pitch settle and linen brush.
+fn render_knock(
+    mut out: [f32],
+    sr: f64,
+    start_sample: u64,
+    base_freq: f64,
+    vel: f64,
+    clickiness: f64,
+    seed_init: u32,
+    drop_ratio: f64,
+    decay_scale: f64,
+    mallet_ms: f64,
+    lp_base: f64,
+) {
+    let n = out.len()
+    if start_sample >= n {
+        return
+    }
+    let m0 = make_mode(base_freq, 0.155 * decay_scale, 0.68 * vel, sr)
+    let m1 = make_mode(base_freq * 1.5, 0.105 * decay_scale, 0.3 * vel, sr)
+    let m2 = make_mode(base_freq * 2.52, 0.036 * decay_scale, 0.14 * vel * clickiness, sr)
+
+    let exc_len = (mallet_ms * 0.001 * sr).to_u64()
+    if exc_len < 8u64 {
+        exc_len = 8u64
+    }
+    let burst_len = (0.026 * decay_scale * sr).to_u64()
+    if burst_len < 12u64 {
+        burst_len = 12u64
+    }
+
+    let seed: u32 = seed_init
+    let lp_noise: f64 = 0.0
+    let hp_prev: f64 = 0.0
+    let noise_alpha = clamp_f64(0.16 + 0.1 * clickiness, 0.12, 0.36)
+
+    let out_lp: f64 = 0.0
+    let lp_fc = clamp_f64(lp_base + 700.0 * clickiness, 600.0, 3400.0)
+    let out_alpha = clamp_f64(TAU * lp_fc / sr, 0.08, 0.55)
+
+    let pitch_drop_len = clamp_f64(0.08 * decay_scale, 0.025, 0.14) * sr
+    let exc_scale = 0.02 / clamp_f64(mallet_ms / 5.8, 0.55, 2.0)
+
+    let i = start_sample
+    while i < n {
+        let local = i - start_sample
+        let mallet: f64 = 0.0
+        if local < exc_len {
+            let phase = (local.to_f64() + 0.5) / exc_len.to_f64()
+            mallet = 0.5 * (1.0 - cos_f64(TAU * phase))
+        }
+
+        let linen: f64 = 0.0
+        if local < burst_len {
+            let t = local.to_f64() / burst_len.to_f64()
+            let env = (1.0 - t) * (1.0 - t)
+            let att = if local < 48u64 { local.to_f64() / 48.0 } else { 1.0 }
+            let raw = next_noise(mut seed)
+            lp_noise = lp_noise + noise_alpha * (raw - lp_noise)
+            let bp = lp_noise - hp_prev
+            hp_prev = lp_noise * 0.87
+            linen = bp * env * att * 0.28 * vel * clickiness
+        }
+
+        let drop_t = clamp_f64(local.to_f64() / pitch_drop_len, 0.0, 1.0)
+        let f0 = base_freq * (1.0 - drop_ratio * drop_t)
+        let excite = mallet * exc_scale
+
+        let raw_sample =
+            tick_mode_pitch(mut m0, f0, sr, excite) +
+            tick_mode(mut m1, excite * 0.78) +
+            tick_mode(mut m2, excite * 0.42 + linen * 0.18) +
+            linen * 0.5
+
+        out_lp = out_lp + out_alpha * (raw_sample - out_lp)
+        mix_sample(mut out, i, out_lp)
+        i = i + 1
+    }
+}
+
+// Crisp short tap voice used for `press` and `pick.scribe`.
+fn render_tap(
+    mut out: [f32],
+    sr: f64,
+    start_s: f64,
+    start_freq: f64,
+    drop_ratio: f64,
+    dur_s: f64,
+    vel: f64,
+    clickiness: f64,
+    mallet_ms: f64,
+    lp_fc: f64,
+    noise_gain: f64,
+    seed_init: u32,
+) {
+    let n = out.len()
+    let start_i = (start_s * sr).to_u64()
+    if start_i >= n {
+        return
+    }
+    let m0 = make_mode(start_freq, dur_s, 0.8 * vel, sr)
+    let m1 = make_mode(start_freq * 1.9, dur_s * 0.42, 0.24 * vel * clickiness, sr)
+
+    let exc_len = (mallet_ms * 0.001 * sr).to_u64()
+    if exc_len < 6u64 {
+        exc_len = 6u64
+    }
+    let burst_len = (0.018 * sr).to_u64()
+    if burst_len < 10u64 {
+        burst_len = 10u64
+    }
+
+    let seed = seed_init
+    let lp_n: f64 = 0.0
+    let hp_prev: f64 = 0.0
+    let n_alpha = clamp_f64(0.2 + 0.14 * clickiness, 0.14, 0.45)
+    let out_lp: f64 = 0.0
+    let out_alpha = clamp_f64(TAU * lp_fc / sr, 0.14, 0.65)
+    let drop_len = clamp_f64(dur_s * 0.85, 0.018, 0.09) * sr
+    let exc_scale = 0.028 / clamp_f64(mallet_ms / 3.8, 0.5, 2.0)
+
+    let i = start_i
+    while i < n {
+        let local = i - start_i
+        let mallet: f64 = 0.0
+        if local < exc_len {
+            let phase = (local.to_f64() + 0.5) / exc_len.to_f64()
+            mallet = 0.5 * (1.0 - cos_f64(TAU * phase))
+        }
+        let tick: f64 = 0.0
+        if noise_gain > 0.0 && local < burst_len {
+            let t = local.to_f64() / burst_len.to_f64()
+            let env = (1.0 - t) * (1.0 - t)
+            let att = if local < 28u64 { local.to_f64() / 28.0 } else { 1.0 }
+            let raw = next_noise(mut seed)
+            lp_n = lp_n + n_alpha * (raw - lp_n)
+            let bp = lp_n - hp_prev
+            hp_prev = lp_n * 0.84
+            tick = bp * env * att * noise_gain * vel * clickiness
+        }
+        let drop_t = clamp_f64(local.to_f64() / drop_len, 0.0, 1.0)
+        let f0 = start_freq * (1.0 - drop_ratio * drop_t)
+        let excite = mallet * exc_scale
+        let raw_s = tick_mode_pitch(mut m0, f0, sr, excite) + tick_mode(mut m1, excite * 0.5) + tick
+        out_lp = out_lp + out_alpha * (raw_s - out_lp)
+        mix_sample(mut out, i, out_lp)
+        i = i + 1
+    }
+}
+
+fn finish_buffer(mut out: [f32], sr: f64, target_peak: f64) {
+    let n = out.len()
+    let peak: f64 = 0.0
+    let i: u64 = 0
+    while i < n {
+        let a = abs_f64(out[i].to_f64())
+        if a > peak {
+            peak = a
+        }
+        i = i + 1
+    }
+    if peak > 0.0001 {
+        let g = target_peak / peak
+        let j: u64 = 0
+        while j < n {
+            out[j] = (out[j].to_f64() * g).to_f32()
+            j = j + 1
+        }
+    }
+    let fade_len = (0.012 * sr).to_u64()
+    if fade_len > 0u64 && fade_len < n {
+        let start_fade = n - fade_len
+        let k = start_fade
+        while k < n {
+            let rem = (n - k).to_f64() / fade_len.to_f64()
+            out[k] = (out[k].to_f64() * rem).to_f32()
+            k = k + 1
+        }
+    }
+}
+
+fn clear_buffer(mut out: [f32]) {
+    let n = out.len()
+    let i: u64 = 0
+    while i < n {
+        out[i] = 0.0f32
+        i = i + 1
+    }
+}
+
+@export("render_sound")
+pub fn render_sound(
+    mut out: [f32],
+    sample_rate: f32,
+    sound_id: i32,
+    variant_id: i32,
+    brightness: f32,
+    warmth: f32,
+    clickiness: f32,
+    seed: u32,
+) -> i32 {
+    let n = out.len()
+    if n == 0u64 {
+        return 0i32
+    }
+    let sr = clamp_f64(sample_rate.to_f64(), 8000.0, 96000.0)
+    let b = clamp_f64(brightness.to_f64(), 0.5, 1.8)
+    let w = clamp_f64(warmth.to_f64(), 0.5, 1.5)
+    let c = clamp_f64(clickiness.to_f64(), 0.4, 2.0)
+    let scale = b * w
+    let base_seed = if seed == 0u32 { 2654435761u32 } else { seed }
+
+    clear_buffer(mut out)
+    let target_peak: f64 = 0.24
+
+    if sound_id == 0i32 {
+        // press
+        if variant_id == 1i32 {
+            // soft: quiet rounded felt tap
+            render_tap(mut out, sr, 0.0, 460.0 * scale, 0.48, 0.052, 0.68, c * 0.72, 4.6, 1700.0 * b, 0.14, base_seed)
+            target_peak = 0.16
+        } else if variant_id == 2i32 {
+            // crisp: tighter workshop click
+            render_tap(mut out, sr, 0.0, 680.0 * scale, 0.56, 0.038, 0.94, c * 1.25, 2.5, 3100.0 * b, 0.34, base_seed)
+            target_peak = 0.24
+        } else {
+            // base: balanced atelier wood tap
+            render_tap(mut out, sr, 0.0, 560.0 * scale, 0.54, 0.048, 0.92, c, 3.6, 2350.0 * b, 0.24, base_seed)
+            target_peak = 0.23
+        }
+    } else if sound_id == 1i32 {
+        // pick
+        if variant_id == 1i32 {
+            // latch: warm two-step mechanical toggle detent
+            render_tap(mut out, sr, 0.0, 360.0 * scale, 0.32, 0.044, 0.76, c, 3.2, 1850.0 * b, 0.2, base_seed)
+            render_tap(mut out, sr, 0.026, 515.0 * scale, 0.18, 0.048, 0.7, c * 0.9, 3.4, 2150.0 * b, 0.14, base_seed ^ 1597334677u32)
+            target_peak = 0.2
+        } else if variant_id == 2i32 {
+            // scribe: feathered quiet key/paper tick
+            render_tap(mut out, sr, 0.0, 455.0 * b, 0.34, 0.024, 0.52, c * 1.1, 2.2, 2600.0 * b, 0.38, base_seed)
+            target_peak = 0.1
+        } else {
+            // base: clean soft detent for segments, lists, tabs
+            render_mallet(mut out, sr, 0.0, 440.0 * scale, 0.056, 0.68, 1.5, 0.16, 0.028, 3.4, 2100.0 * b, base_seed, 0.14 * c)
+            render_mallet(mut out, sr, 0.015, 587.0 * scale, 0.064, 0.52, 2.0, 0.1, 0.024, 3.6, 2300.0 * b, base_seed ^ 2246822519u32, 0.06)
+            target_peak = 0.19
+        }
+    } else if sound_id == 2i32 {
+        // reveal
+        if variant_id == 1i32 {
+            // folio: beloved Blood v3 hardcover wood knock
+            let f = 220.0 * scale
+            render_knock(mut out, sr, 0u64, f, 1.0, c, base_seed, 0.14, 1.0, 5.8, 1750.0)
+            let rebound_at = (0.066 * sr).to_u64()
+            render_knock(mut out, sr, rebound_at, f * 1.06, 0.38, c * 0.8, base_seed ^ 1597334677u32, 0.14, 1.0, 5.8, 1750.0)
+            target_peak = 0.3
+        } else if variant_id == 2i32 {
+            // bench: crisper workshop knock + soft rim overtone
+            let f = 285.0 * scale
+            render_knock(mut out, sr, 0u64, f, 0.96, c * 1.32, base_seed, 0.16, 0.82, 4.2, 2250.0)
+            render_mallet(mut out, sr, 0.012, f * 2.0, 0.088, 0.3, 1.5, 0.12, 0.036, 3.5, 2500.0 * b, base_seed ^ 3266489917u32, 0.08)
+            target_peak = 0.27
+        } else {
+            // base: open rising staggered fifth
+            render_mallet(mut out, sr, 0.0, 330.0 * scale, 0.135, 0.78, 1.5, 0.18, 0.065, 5.2, 2000.0 * b, base_seed, 0.12 * c)
+            render_mallet(mut out, sr, 0.032, 495.0 * scale, 0.155, 0.66, 2.0, 0.12, 0.055, 5.0, 2200.0 * b, base_seed ^ 668265263u32, 0.06)
+            target_peak = 0.22
+        }
+    } else if sound_id == 3i32 {
+        // dismiss
+        if variant_id == 1i32 {
+            // soft: short muted wood tuck
+            render_tap(mut out, sr, 0.0, 355.0 * scale, 0.28, 0.072, 0.68, c * 0.78, 4.8, 1650.0 * b, 0.1, base_seed)
+            target_peak = 0.17
+        } else {
+            // base: falling staggered fifth (sibling of reveal.base)
+            render_mallet(mut out, sr, 0.0, 440.0 * scale, 0.12, 0.74, 1.5, 0.16, 0.055, 5.0, 1950.0 * b, base_seed, 0.08 * c)
+            render_mallet(mut out, sr, 0.032, 293.0 * scale, 0.155, 0.7, 1.5, 0.14, 0.072, 5.4, 1750.0 * b, base_seed ^ 1597334677u32, 0.06)
+            target_peak = 0.21
+        }
+    } else if sound_id == 4i32 {
+        // confirm
+        if variant_id == 1i32 {
+            // bloom: warm three-note felt-mallet seal (G4 -> B4 -> D5 + soft G5)
+            render_mallet(mut out, sr, 0.0, 392.0 * scale, 0.16, 0.66, 2.0, 0.14, 0.06, 5.0, 2200.0 * b, base_seed, 0.05)
+            render_mallet(mut out, sr, 0.05, 494.0 * scale, 0.18, 0.62, 2.0, 0.13, 0.065, 4.8, 2400.0 * b, base_seed ^ 11u32, 0.04)
+            render_mallet(mut out, sr, 0.1, 587.0 * scale, 0.24, 0.6, 2.0, 0.12, 0.085, 4.8, 2600.0 * b, base_seed ^ 23u32, 0.03)
+            render_mallet(mut out, sr, 0.1, 784.0 * scale, 0.26, 0.26, 1.5, 0.08, 0.08, 5.6, 2800.0 * b, base_seed ^ 37u32, 0.0)
+            target_peak = 0.22
+        } else if variant_id == 2i32 {
+            // spark: quick bright mallet pickup chime
+            render_mallet(mut out, sr, 0.0, 659.0 * scale, 0.11, 0.64, 2.0, 0.16, 0.042, 3.4, 3000.0 * b, base_seed, 0.04)
+            render_mallet(mut out, sr, 0.038, 988.0 * scale, 0.15, 0.56, 2.0, 0.1, 0.048, 3.4, 3400.0 * b, base_seed ^ 53u32, 0.0)
+            target_peak = 0.18
+        } else {
+            // base: clean restrained two-note fifth (G4 -> D5)
+            render_mallet(mut out, sr, 0.0, 392.0 * scale, 0.15, 0.72, 2.0, 0.15, 0.058, 4.8, 2250.0 * b, base_seed, 0.05)
+            render_mallet(mut out, sr, 0.054, 587.0 * scale, 0.22, 0.66, 2.0, 0.12, 0.075, 4.6, 2500.0 * b, base_seed ^ 71u32, 0.03)
+            target_peak = 0.21
+        }
+    } else if sound_id == 5i32 {
+        // signal
+        if variant_id == 1i32 {
+            // soft: subtle wooden mallet ping (nav / toast)
+            render_mallet(mut out, sr, 0.0, 660.0 * b, 0.105, 0.56, 2.0, 0.14, 0.036, 4.2, 2350.0 * b, base_seed, 0.06 * c)
+            target_peak = 0.15
+        } else if variant_id == 2i32 {
+            // wide: fuller resonant arrival ping (empty plasma backdrop)
+            render_mallet(mut out, sr, 0.0, 523.0 * b, 0.28, 0.68, 1.5, 0.22, 0.18, 5.6, 2400.0 * b, base_seed, 0.04)
+            render_mallet(mut out, sr, 0.012, 784.0 * b, 0.25, 0.44, 2.0, 0.12, 0.12, 5.8, 2600.0 * b, base_seed ^ 89u32, 0.0)
+            target_peak = 0.22
+        } else {
+            // base: crisp marimba ping
+            render_mallet(mut out, sr, 0.0, 740.0 * b, 0.15, 0.68, 3.0, 0.18, 0.038, 3.8, 2800.0 * b, base_seed, 0.05)
+            target_peak = 0.19
+        }
+    } else if sound_id == 6i32 {
+        // deny
+        if variant_id == 1i32 {
+            // caution: soft muted minor-third nudge
+            render_mallet(mut out, sr, 0.0, 415.0 * scale, 0.105, 0.66, 1.5, 0.14, 0.042, 4.8, 1650.0 * b, base_seed, 0.08)
+            render_mallet(mut out, sr, 0.068, 349.0 * scale, 0.145, 0.62, 1.5, 0.14, 0.056, 5.2, 1450.0 * b, base_seed ^ 103u32, 0.06)
+            target_peak = 0.18
+        } else {
+            // base: muted low wood double drop (zero raw sawtooth)
+            render_knock(mut out, sr, 0u64, 215.0 * scale, 0.88, c * 0.72, base_seed, 0.26, 0.72, 6.0, 950.0)
+            let drop2 = (0.078 * sr).to_u64()
+            render_knock(mut out, sr, drop2, 168.0 * scale, 0.82, c * 0.64, base_seed ^ 1597334677u32, 0.25, 0.92, 6.2, 820.0)
+            target_peak = 0.24
+        }
+    }
+
+    finish_buffer(mut out, sr, target_peak)
+    n.to_i32()
+}
+
+@export("render_folio")
+pub fn render_folio(
+    mut out: [f32],
+    sample_rate: f32,
+    brightness: f32,
+    warmth: f32,
+    clickiness: f32,
+) -> i32 {
+    render_sound(mut out, sample_rate, 2i32, 1i32, brightness, warmth, clickiness, 2654435761u32)
+}
+
+test "all 19 Blood sound variations are bounded and end cleanly" {
+    let n: u64 = 17640u64
+    let buf: Vec<f32> = std.Vec.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        buf.push(0.0f32)
+        i = i + 1
+    }
+    let sounds: [i32] = [0i32, 0i32, 0i32, 1i32, 1i32, 1i32, 2i32, 2i32, 2i32, 3i32, 3i32, 4i32, 4i32, 4i32, 5i32, 5i32, 5i32, 6i32, 6i32]
+    let vars:   [i32] = [0i32, 1i32, 2i32, 0i32, 1i32, 2i32, 0i32, 1i32, 2i32, 0i32, 1i32, 0i32, 1i32, 2i32, 0i32, 1i32, 2i32, 0i32, 1i32]
+    let idx: u64 = 0
+    while idx < sounds.len() {
+        let count = render_sound(mut buf.slice_mut(0u64, n), 44100.0f32, sounds[idx], vars[idx], 1.0f32, 0.96f32, 0.88f32, 2654435761u32)
+        assert count == n.to_i32()
+        let peak: f64 = 0.0
+        let j: u64 = 0
+        while j < n {
+            let a = abs_f64(buf[j].to_f64())
+            if a > peak {
+                peak = a
+            }
+            j = j + 1
+        }
+        assert peak > 0.025
+        assert peak < 0.7
+        assert abs_f64(buf[n - 1u64].to_f64()) < 0.002
+        idx = idx + 1
+    }
+}

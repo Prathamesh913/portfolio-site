@@ -10,7 +10,7 @@
 // that hides where it sends is a form that looks broken.
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { play } from "cuelume";
+import { play, start, type Handle } from "../lib/portfolio-sound";
 import { CmdlineToast, type ToastMessage } from "./CmdlineToast";
 import { CONTACT_EMAIL } from "../data/profile";
 import { translate, useLang, type Lang } from "../lib/i18n";
@@ -44,6 +44,7 @@ export function HireForm() {
   const swapTimerRef = useRef<number | null>(null);
   const [toast, setToast] = useState<ToastMessage>(null);
   const receiptRef = useRef<HTMLParagraphElement>(null);
+  const sendingCueRef = useRef<Handle | null>(null);
 
   useEffect(() => {
     if (receipt) receiptRef.current?.focus();
@@ -59,7 +60,8 @@ export function HireForm() {
     const form = event.currentTarget;
     const data = new FormData(form);
     setState("sending");
-    play("loading", { emphasis: "subtle" });
+    sendingCueRef.current?.release();
+    sendingCueRef.current = start("hold", { effect: "whisper" });
 
     const payload = JSON.stringify({
       from: String(data.get("from") ?? ""),
@@ -96,8 +98,10 @@ export function HireForm() {
               swapTimerRef.current = null;
             }, 160);
           }
-          setToast({ text: translate(lang, "hire.toastSent"), tone: "info" });
-          play("success");
+          setToast({ text: translate(lang, "hire.toastSent"), tone: "info", silent: true });
+          sendingCueRef.current?.release();
+          sendingCueRef.current = null;
+          play("confirm", { variant: "bloom" });
           return;
         }
         // 503 = this endpoint exists but has no mail key; the mirror would
@@ -111,12 +115,15 @@ export function HireForm() {
         clearTimeout(timer);
       }
     }
+    sendingCueRef.current?.release();
+    sendingCueRef.current = null;
     setState("error");
     setToast({
       text: translate(lang, "hire.toastError"),
       tone: "error",
+      silent: true,
     });
-    play("error", { emphasis: "subtle" });
+    play("deny", { variant: "base" });
   };
 
   return (
@@ -133,7 +140,7 @@ export function HireForm() {
           <button
             className="hire__again"
             type="button"
-            data-cuelume-tap
+            data-pf-sound="press"
             onClick={() => {
               setReceipt(null);
               setState("idle");
@@ -160,7 +167,7 @@ export function HireForm() {
             required
             autoComplete="email"
             placeholder="you@example.com"
-            data-cuelume-type
+            data-pf-sound="scribe"
           />
         </div>
         <div className="hire__row">
@@ -173,7 +180,7 @@ export function HireForm() {
             required
             maxLength={120}
             placeholder={translate(lang, "hire.subjectPlaceholder")}
-            data-cuelume-type
+            data-pf-sound="scribe"
           />
         </div>
         <div className="hire__body">
@@ -186,12 +193,12 @@ export function HireForm() {
             rows={4}
             maxLength={4000}
             placeholder={translate(lang, "hire.messagePlaceholder")}
-            data-cuelume-type
+            data-pf-sound="scribe"
           />
         </div>
         <div className="hire__foot">
           <p className="hire__status" role="status" aria-live="polite">{statusText(lang, state)}</p>
-          <button className="hire__send" type="submit" data-cuelume-tap disabled={state === "sending"}>
+          <button className="hire__send" type="submit" data-pf-sound="press" data-pf-release disabled={state === "sending"}>
             {translate(lang, "hire.send")}
           </button>
         </div>

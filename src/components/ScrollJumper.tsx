@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { play } from "cuelume";
+import { play } from "../lib/portfolio-sound";
 import { translate, useLang } from "../lib/i18n";
 import { effectiveReducedMotion } from "../lib/preferences";
 import { emitBackdropRipple } from "./PlasmaBackdrop";
@@ -722,7 +722,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     if (blockedTimerRef.current !== null) window.clearTimeout(blockedTimerRef.current);
     blockedTimerRef.current = window.setTimeout(() => setBlockedMsg(null), 2200);
     try {
-      play("warning");
+      play("deny", { variant: "caution" });
     } catch {
       // Ignore if audio is unavailable.
     }
@@ -926,12 +926,15 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     window.addEventListener("click", onCaptureClick, true);
     window.addEventListener("keydown", onCaptureKey, true);
 
-    const playCue = (name: "tap" | "select" | "success" | "count" | "warning" | "navigate") => {
+    const playCue = (
+      name: "press" | "pick" | "confirm" | "caution" | "deny" | "reveal" | "signal",
+      options?: { variant?: string; effect?: "whisper" | "body" | "accent"; pan?: number }
+    ) => {
       const now = performance.now();
       if (now - lastSoundRef.current < SOUND_COOLDOWN_MS) return;
       lastSoundRef.current = now;
       try {
-        play(name);
+        play(name, options);
       } catch {
         // Ignore if audio context is not unlocked yet.
       }
@@ -946,7 +949,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
     const focusContactForm = () => {
       const input = document.querySelector<HTMLElement>("#hire-from, #hire-message, #contact input, #contact textarea");
       if (!input) return;
-      playCue("navigate");
+      playCue("reveal", { effect: "whisper" });
       programmaticScrollUntilRef.current = performance.now() + 450;
       input.scrollIntoView({ behavior: "smooth", block: "center" });
       window.setTimeout(() => {
@@ -1124,13 +1127,13 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       setPose("jump");
       setGameOver(true);
       try {
-        play("error");
+        play("deny", { variant: "base" });
       } catch {
         // Ignore if audio is unavailable.
       }
       window.setTimeout(() => {
         try {
-          (play as (...args: unknown[]) => void)("error", { emphasis: "subtle" });
+          play("deny", { variant: "caution" });
         } catch {
           // best-effort second beat
         }
@@ -1152,7 +1155,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           ensureRunStarted();
           setCoinsCollected(collectedSetRef.current.size);
           setScore((s) => s + 100);
-          playCue("count");
+          const pan = ((vx / Math.max(1, window.innerWidth)) * 2 - 1) * 0.28;
+          playCue("confirm", { variant: "spark", pan });
           spawnPop(cx, cy - 12, "प्र +100");
           const node = coinNodesRef.current.get(coin.id);
           if (node) node.style.opacity = "0";
@@ -1177,7 +1181,8 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
             setBugsFixed((b) => b + 1);
             setScore((s) => s + 200);
             emitBackdropRipple(bx - window.scrollX, by - window.scrollY, 190, 4);
-            playCue("success");
+            const pan = (((bx - window.scrollX) / Math.max(1, window.innerWidth)) * 2 - 1) * 0.28;
+            playCue("confirm", { variant: "base", pan });
             spawnPop(bx, by - 22, translate(langRef.current, "game.popBugFixed"));
             if (manualRef.current.active) {
               manualRef.current.grounded = false;
@@ -1211,7 +1216,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           setScore((s) => s + 500);
           setConfettiBurst((b) => (b ?? 0) + 1);
           emitBackdropRipple(fx - window.scrollX, fy - window.scrollY, 260, 5);
-          playCue("success");
+          playCue("confirm", { variant: "bloom" });
           spawnPop(fx - 12, fy - 46, translate(langRef.current, "game.popStageClear"));
 
           const standX = fx - 14;
@@ -1338,7 +1343,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               targetCardRef.current = landed.el;
               setFastJump(false);
               setPose("land");
-              playCue("tap");
+              playCue("press");
               emitLandingFx({ x, y }, landed.el);
               if (landTimerRef.current !== null) window.clearTimeout(landTimerRef.current);
               landTimerRef.current = window.setTimeout(() => {
@@ -1361,7 +1366,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               targetCardRef.current = footer;
               setFastJump(false);
               setPose("land");
-              playCue("tap");
+              playCue("press");
               emitLandingFx({ x, y }, footer);
               if (landTimerRef.current !== null) window.clearTimeout(landTimerRef.current);
               landTimerRef.current = window.setTimeout(() => {
@@ -1408,7 +1413,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
           posRef.current = jump.to;
           applyTransform(jump.to.x, jump.to.y);
           setPose("land");
-          playCue("tap");
+          playCue("press");
           emitLandingFx(jump.to, targetCard);
           if (landTimerRef.current !== null) window.clearTimeout(landTimerRef.current);
           landTimerRef.current = window.setTimeout(() => {
@@ -1505,7 +1510,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       }
       targetCardRef.current = next;
       setPose("jump");
-      playCue("select");
+      playCue("pick");
       ensureLoop();
     };
 
@@ -1552,7 +1557,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         idleTimerRef.current = null;
       }
       setPose("jump");
-      playCue("select");
+      playCue("pick");
       ensureLoop();
     };
     triggerJumpRef.current = triggerManualJump;
@@ -1595,7 +1600,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       const target = findDropTarget();
       if (!target) {
         spawnPop(posRef.current.x, posRef.current.y - 34, translate(langRef.current, "game.popNoFloor"));
-        playCue("warning");
+        playCue("caution");
         return;
       }
       const from = { ...posRef.current };
@@ -1626,7 +1631,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       setDropReady(false);
       dropReadyRef.current = false;
       setPose("jump");
-      playCue("select");
+      playCue("pick");
       programmaticScrollUntilRef.current = performance.now() + 500;
       target.el.scrollIntoView({ behavior: "smooth", block: "center" });
       ensureLoop();
@@ -1680,7 +1685,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
         arc: 54,
       };
       setPose("jump");
-      playCue("success");
+      playCue("confirm", { variant: "bloom" });
       ensureLoop();
     };
     triggerCelebrateRef.current = triggerCelebrate;
@@ -1703,7 +1708,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
       setSummaryOpen(false);
       setConfettiBurst(null);
       refreshEntities();
-      playCue("select");
+      playCue("pick");
       if (scrollToTop) {
         manualRef.current.active = false;
         manualRef.current.grounded = true;
@@ -1980,7 +1985,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
             <button
               type="button"
               className="jumper-invite__play"
-              data-cuelume-tap
+              data-pf-sound="press"
               onClick={startPlaying}
             >
               {translate(lang, "game.play")}
@@ -1989,7 +1994,7 @@ export function ScrollJumper({ ready = true }: { ready?: boolean }) {
               type="button"
               className="jumper-invite__close"
               aria-label={translate(lang, "game.dismissAria")}
-              data-cuelume-tap
+              data-pf-sound="press"
               onClick={() => dismissInvite(true)}
             >
               ✕

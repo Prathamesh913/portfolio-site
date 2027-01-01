@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { play } from "cuelume";
+import { play } from "../lib/portfolio-sound";
 import { effectiveReducedMotion, getBackdropPref } from "../lib/preferences";
 
 /* Devanagari pra water field.
@@ -31,7 +31,7 @@ const SKIP_COOLDOWN_MS = 280;
 const SCROLL_THROTTLE_MS = 45;
 const SPRITE_WEIGHTS = [400, 500, 700] as const;
 const INTERACTIVE_CLICK_SELECTOR =
-  'a, button, input, textarea, select, label, summary, [role="button"], [role="dialog"], [data-cuelume-tap], [data-cuelume-navigate], [data-cuelume-select], [data-cuelume-toggle]';
+  'a, button, input, textarea, select, label, summary, [role="button"], [role="dialog"], [data-pf-sound], [data-pf-sound="press"], [data-pf-sound="pick"], [data-pf-sound="latch"]';
 
 export type BackdropRippleDetail = {
   x: number;
@@ -467,7 +467,8 @@ export function PlasmaBackdrop() {
         !target?.closest(INTERACTIVE_CLICK_SELECTOR) &&
         !window.getSelection()?.toString()
       ) {
-        play("attention");
+        const pan = ((event.clientX / Math.max(1, window.innerWidth)) * 2 - 1) * 0.26;
+        play("signal", { variant: "wide", pan });
       }
     };
 
@@ -510,12 +511,6 @@ export function PlasmaBackdrop() {
       backdropMode = getBackdropPref();
       restart();
     };
-    const themeObserver = new MutationObserver(() => {
-      readTheme();
-      buildSprites();
-      if (reduced) draw();
-    });
-
     restart();
 
     window.addEventListener("resize", restart);
@@ -527,10 +522,6 @@ export function PlasmaBackdrop() {
     window.addEventListener("click", onClick, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("backdrop:ripple", onBackdropRipple);
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
 
     const fonts = document.fonts;
     fonts?.load(`700 64px "Noto Sans Devanagari"`, GLYPH).catch(() => undefined);
@@ -551,7 +542,6 @@ export function PlasmaBackdrop() {
       window.removeEventListener("click", onClick);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("backdrop:ripple", onBackdropRipple);
-      themeObserver.disconnect();
     };
   }, []);
 

@@ -27,7 +27,7 @@ function CardShell({ label, href, linkLabel, state, children }: {
       <div className="currently-foot">
         <span className="currently-state">{state}</span>
         {href && (
-          <a className="currently-link" href={href} target="_blank" rel="noreferrer" data-cuelume-tap>
+          <a className="currently-link" href={href} target="_blank" rel="noreferrer" data-pf-sound="press">
             {linkLabel} ↗<span className="sr-only"> {translate(lang, "card.openTab")}</span>
           </a>
         )}

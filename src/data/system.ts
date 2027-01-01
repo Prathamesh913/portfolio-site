@@ -185,7 +185,6 @@ export const motionConventions = [
 ];
 
 export const keyboardMap = [
-  { keys: ["t"], action: "Toggle theme" },
   { keys: ["p"], action: "Toggle Preferences panel" },
   { keys: ["w"], action: "Jump to work" },
   { keys: ["a"], action: "Jump to archive" },

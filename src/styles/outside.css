@@ -41,32 +41,6 @@
     0 34px 58px -24px rgba(0, 0, 0, 0.9),
     0 12px 24px -12px rgba(0, 0, 0, 0.66);
 }
-:root[data-theme="light"] .polaroid {
-  --paper: #fdfaf2;
-  --paper-edge: #e2dac7;
-  --paper-blank: #e9e3d6;
-  --paper-rim: rgba(255, 255, 255, 0.7);
-  --paper-shadow:
-    0 20px 36px -22px rgba(48, 39, 22, 0.4),
-    0 6px 14px -8px rgba(48, 39, 22, 0.2);
-  --paper-shadow-lift:
-    0 28px 48px -22px rgba(48, 39, 22, 0.46),
-    0 9px 18px -8px rgba(48, 39, 22, 0.24);
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .polaroid {
-    --paper: #fdfaf2;
-    --paper-edge: #e2dac7;
-    --paper-blank: #e9e3d6;
-    --paper-rim: rgba(255, 255, 255, 0.7);
-    --paper-shadow:
-      0 20px 36px -22px rgba(48, 39, 22, 0.4),
-      0 6px 14px -8px rgba(48, 39, 22, 0.2);
-    --paper-shadow-lift:
-      0 28px 48px -22px rgba(48, 39, 22, 0.46),
-      0 9px 18px -8px rgba(48, 39, 22, 0.24);
-  }
-}
 
 .polaroid__button {
   appearance: none; display: block; width: 100%; padding: 0; margin: 0;
@@ -115,16 +89,6 @@
 }
 @media (max-width: 600px) {
   .oow-line { --pw: 9.5rem; }
-}
-:root[data-theme="light"] .oow-line {
-  --clip-glow: color-mix(in srgb, var(--accent-primary) 42%, #ffd9a0);
-  --clip-glow-soft: color-mix(in srgb, var(--accent-primary) 18%, transparent);
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .oow-line {
-    --clip-glow: color-mix(in srgb, var(--accent-primary) 42%, #ffd9a0);
-    --clip-glow-soft: color-mix(in srgb, var(--accent-primary) 18%, transparent);
-  }
 }
 .oow-line__wire {
   position: absolute; left: 0; right: 0;
@@ -687,45 +651,7 @@
 .book-swatch__copy-icon:active { transform: scale(0.9); }
 .book-swatch__copy-icon:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
-/* Light theme & high-contrast adaptations */
-:root[data-theme="light"] .book-deck {
-  --paper: #ebe6da;
-  --paper-edge: #c9c2b2;
-  --swatch-bg: #f6f7f8;
-  --swatch-bar-bg: #1c2226;
-}
-:root[data-theme="light"] .book-deck__glow { display: none; }
-:root[data-theme="light"] .book-deck__card img {
-  box-shadow: 0 0 0 1px rgba(23, 32, 48, 0.14), 0 14px 26px -14px rgba(23, 32, 48, 0.42);
-}
-:root[data-theme="light"] .book-deck__card.is-front img {
-  box-shadow:
-    4px 0 0 -1px var(--paper),
-    5px 0 0 -1px var(--paper-edge),
-    0 0 0 1px rgba(23, 32, 48, 0.18),
-    0 18px 34px -14px rgba(23, 32, 48, 0.48);
-}
-:root[data-theme="light"] .book-swap [data-ink="yellow"] { --mark-bg: rgba(244, 200, 66, 0.36); }
-:root[data-theme="light"] .book-swap [data-ink="pink"]   { --mark-bg: rgba(255, 191, 206, 0.48); }
-:root[data-theme="light"] .book-swap [data-ink="orange"] { --mark-bg: rgba(240, 154, 78, 0.32); }
-:root[data-theme="light"] .book-swap [data-ink="green"]  { --mark-bg: rgba(88, 184, 115, 0.28); }
-:root[data-theme="light"] .book-swap [data-ink="blue"]   { --mark-bg: rgba(76, 147, 235, 0.24); }
-:root[data-theme="light"] .book-swap [data-ink="coral"]  { --mark-bg: rgba(236, 91, 63, 0.24); }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) .book-deck__glow { display: none; }
-  :root:not([data-theme]) .book-deck {
-    --paper: #ebe6da;
-    --paper-edge: #c9c2b2;
-    --swatch-bg: #f6f7f8;
-    --swatch-bar-bg: #1c2226;
-  }
-  :root:not([data-theme]) .book-swap [data-ink="yellow"] { --mark-bg: rgba(244, 200, 66, 0.36); }
-  :root:not([data-theme]) .book-swap [data-ink="pink"]   { --mark-bg: rgba(255, 191, 206, 0.48); }
-  :root:not([data-theme]) .book-swap [data-ink="orange"] { --mark-bg: rgba(240, 154, 78, 0.32); }
-  :root:not([data-theme]) .book-swap [data-ink="green"]  { --mark-bg: rgba(88, 184, 115, 0.28); }
-  :root:not([data-theme]) .book-swap [data-ink="blue"]   { --mark-bg: rgba(76, 147, 235, 0.24); }
-  :root:not([data-theme]) .book-swap [data-ink="coral"]  { --mark-bg: rgba(236, 91, 63, 0.24); }
-}
+/* High-contrast adaptations */
 :root[data-contrast="high"] .book-deck { border: 1px solid var(--border); box-shadow: none; }
 :root[data-contrast="high"] .book-deck__glow { display: none; }
 :root[data-contrast="high"] .book-deck__row.is-active { box-shadow: inset 0 0 0 1px var(--border); }
@@ -909,7 +835,6 @@
   .oow-reel__card:hover img { transform: scale(1.03); }
   .oow-reel__card:hover .oow-reel__play { opacity: 1; transform: scale(1); }
 }
-:root[data-theme="light"] .oow-reel__card::after,
 :root[data-contrast="high"] .oow-reel__card::after { content: none; }
 :root[data-contrast="high"] .oow-reel__card { border: 1px solid var(--border); box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {

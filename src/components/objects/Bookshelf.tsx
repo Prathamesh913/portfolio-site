@@ -415,7 +415,7 @@ export function Bookshelf() {
                 <button
                   key={book.slug}
                   type="button"
-                  data-cuelume-tap
+                  data-pf-sound="press"
                   className={`book-deck__card${isFront ? " is-front" : ""}`}
                   style={fanStyle(i - selected, books.length, ratio, dragX)}
                   aria-label={`${book.title} by ${book.author}`}
@@ -448,7 +448,7 @@ export function Bookshelf() {
             {!notesOpen && highlights.length > 0 && (
               <button
                 type="button"
-                data-cuelume-tap
+                data-pf-sound="press"
                 className="book-deck__open-btn"
                 onClick={() => selectBook(selected, true)}
               >
@@ -472,7 +472,7 @@ export function Bookshelf() {
               <div className="book-swap__head">
                 <button
                   type="button"
-                  data-cuelume-tap
+                  data-pf-sound="press"
                   className="book-swap__back"
                   onClick={() => closeNotes(true)}
                 >
@@ -566,7 +566,7 @@ export function Bookshelf() {
                     }}
                     type="button"
                     role="listitem"
-                    data-cuelume-tap
+                    data-pf-sound="press"
                     className={`book-deck__row${isActive ? " is-active" : ""}`}
                     aria-pressed={isActive}
                     onClick={(e) => {
